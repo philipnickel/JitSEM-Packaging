@@ -1,0 +1,137 @@
+# MFEM 4.10 for jitsem and the bake-off: the shared library, MPI, hypre, METIS, HDF5, GSLIB,
+# Caliper and libCEED, as the feature set they use.
+#
+# Without PETSc (decided 2026-12-09): MFEM describes the discretisation and PETSc solves, with
+# jitsem the only bridge between them, so nothing here is built against our PETSc fork and a
+# PETSc release never forces an MFEM rebuild. hypre is the one library the two share: PETSc and
+# MFEM must link the same hypre package (the pool's `hypre 3.2.*`, conda-forge's), which is what
+# lets jitsem hand MFEM's assembled coarse matrix to PETSc without a copy.
+#
+# A recipe rather than the CMake backend for one reason: the compiler flags depend on a build
+# variant. `arch` is
+#
+#   generic   portable, for the channel: what a machine that did not build it can run. Decided
+#             2026-12-07 (../../README.md, "Compiler flags"): the published stack is portable, and
+#             jitsem's speed is the kernels OCCA compiles at run time.
+#   native    for the machine that measures, which is the bake-off's: -march=native, and never
+#             published, because such a build is a fact about the machine that made it.
+#
+# The choice is recorded as a repodata v3 flag (CEP-45), so an environment says which build it
+# wants and the solver picks that one:
+#
+#   mfem = { version = "==4.10.0", channel = "...", flags = ["arch:generic"] }
+#   mfem = { git = "https://github.com/philipnickel/JitSEM-Packaging", subdirectory = "recipes/mfem", flags = ["arch:native"] }
+#
+# The v3 fields need the channel's "Repodata v3 uploads" ticked (it is beta) and a v3-aware
+# client; older clients install a build and ignore the flag.
+context:
+  version: 4.10.0
+  # Raise it with any change to the recipe or its source: CI skips a package whose file is
+  # already on the channel (.github/workflows/publish.yml).
+  build: 6
+
+package:
+  name: mfem
+  version: ${{ version }}
+
+source:
+  git: https://github.com/mfem/mfem.git
+  rev: v4.10
+
+build:
+  number: ${{ build }}
+  # Which build this is: portable, or native to the machine that made it.
+  flags:
+    - arch:${{ arch }}
+  script:
+    # The variant decides one flag. Everything after it is the same build either way, and the
+    # flags are appended to conda-forge's, so these win where they overlap.
+    - export CXXFLAGS="$CXXFLAGS ${{ '-march=native' if arch == 'native' else '' }}"
+    # -fno-visibility-inlines-hidden: a consumer's kernel specializations must reach libmfem's
+    # dispatch tables (conda-forge's flags set -fvisibility-inlines-hidden).
+    # -fno-builtin-strlen: the length of a path under the install prefix is measured when the
+    # program runs. Installing the package rewrites the prefix inside the library to a shorter
+    # one, padded with zero bytes; a length the compiler worked out is the old one, and MFEM's
+    # path to its libCEED kernels (ceed::GetCeedPath) then carries the padding in its middle.
+    - >-
+      cmake -S . -B build -G Ninja
+      -DCMAKE_BUILD_TYPE=Release
+      -DCMAKE_INSTALL_PREFIX="$PREFIX"
+      -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      -DBUILD_SHARED_LIBS=ON
+      -DCMAKE_CXX_STANDARD=17
+      -DCMAKE_CXX_FLAGS="$CXXFLAGS -fno-visibility-inlines-hidden -O3 -fno-builtin-strlen"
+      -DMFEM_USE_MPI=ON
+      -DMFEM_USE_METIS=ON
+      -DMFEM_USE_METIS_5=ON
+      -DMFEM_USE_ZLIB=ON
+      -DMFEM_USE_LAPACK=ON
+      -DBLAS_LIBRARIES="$PREFIX/lib/libblas$SHLIB_EXT"
+      -DLAPACK_LIBRARIES="$PREFIX/lib/liblapack$SHLIB_EXT"
+      -DMFEM_USE_GSLIB=ON
+      -DMFEM_USE_CALIPER=ON
+      -DMFEM_USE_HDF5=ON
+      -DMFEM_USE_EXCEPTIONS=ON
+      -DMFEM_USE_MPFR=OFF
+      -DMFEM_THREAD_SAFE=OFF
+      -DMFEM_USE_OPENMP=OFF
+      -DMFEM_USE_CEED=ON
+      -DMFEM_USE_PETSC=OFF
+      -DMFEM_USE_CUDA=OFF
+      -DMFEM_ENABLE_TESTING=OFF
+      -DMFEM_ENABLE_EXAMPLES=OFF
+      -DMFEM_ENABLE_MINIAPPS=OFF
+      -DMPI_C_COMPILER="$PREFIX/bin/mpicc"
+      -DMPI_CXX_COMPILER="$PREFIX/bin/mpicxx"
+      -DHYPRE_DIR="$PREFIX"
+      -DMETIS_DIR="$PREFIX"
+      -DZLIB_DIR="$PREFIX"
+      -DGSLIB_DIR="$PREFIX"
+      -DCALIPER_DIR="$PREFIX"
+      -DCEED_DIR="$PREFIX"
+      -DHDF5_DIR="$PREFIX"
+    - cmake --build build --target install
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib('c') }}
+  host:
+    # The pins are the workspace's pool (../../pixi.toml); a recipe cannot inherit them.
+    - mpich 5.0.*
+    - hypre 3.2.*
+    - metis 5.1.*
+    - zlib 1.3.*
+    - hdf5 1.14.* mpi_mpich_*
+    - libblas 3.11.*
+    - liblapack 3.11.*
+    # Workspace packages, by name: the manifest says where their sources are.
+    - gslib
+    - caliper
+    - libceed
+  run:
+    - hypre 3.2.*
+    - metis 5.1.*
+    - zlib 1.3.*
+    - hdf5 1.14.* mpi_mpich_*
+    # gslib, caliper and libceed are not repeated: their recipes declare run_exports, so this
+    # package depends on the builds it was linked against.
+
+tests:
+  - package_contents:
+      lib:
+        - mfem
+      include:
+        - mfem.hpp
+  - script:
+      - test -f "$PREFIX/lib/cmake/mfem/MFEMConfig.cmake"
+      # Built without PETSc: MPI is on and PETSc is not.
+      - grep -q '^#define MFEM_USE_MPI' "$PREFIX/include/mfem/config/_config.hpp"
+      - "! grep -q '^#define MFEM_USE_PETSC' \"$PREFIX/include/mfem/config/_config.hpp\""
+
+about:
+  homepage: https://mfem.org
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: MFEM 4.10 (MPI, hypre, METIS, HDF5, GSLIB, Caliper, libCEED), shared, without PETSc

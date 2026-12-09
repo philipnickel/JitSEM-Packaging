@@ -1,0 +1,41 @@
+# What jitsem stands on, built our way and published to https://prefix.dev/philipnickel/jitsem-stack
+# (README.md). Every package under recipes/ sets `publish = true`; `pixi publish` builds them in
+# dependency order and skips the ones whose file is already on the channel.
+[workspace]
+name = "jitsem-packaging"
+# jitsem-stack first: a package built here may stand on one published before.
+channels = ["https://prefix.dev/philipnickel/jitsem-stack", "conda-forge"]
+# The platforms JitSEM solves for: linux-64 is x86_64_v3 and osx-arm64 macOS 15.0 or newer.
+platforms = [{ subdir = "osx-arm64", macos = "15.0" }, { subdir = "linux-64", archspec = "x86_64_v3" }]
+preview = ["pixi-build"]
+requires-pixi = ">=0.86.0"
+
+# mfem records the build as a repodata flag (CEP-45). Only the portable build is published; the
+# native one (-march=native) is built by whoever measures, from this recipe (README.md).
+[workspace.build-variants]
+arch = ["generic"]
+
+# What mfem's recipe takes from this workspace by name.
+[workspace.dependencies]
+gslib = { path = "recipes/gslib" }
+caliper = { path = "recipes/caliper" }
+libceed = { path = "recipes/libceed" }
+
+# One compiler family on every platform (JitSEM decision 2026-11-27): the packages are linked into
+# each other and into jitsem, so they share it.
+[workspace.target.linux-64.build-variants]
+c_compiler = ["clang"]
+c_compiler_version = ["21"]
+cxx_compiler = ["clangxx"]
+cxx_compiler_version = ["21"]
+# The C library floor the packages compile against.
+c_stdlib = ["sysroot"]
+c_stdlib_version = ["2.28"]
+
+[workspace.target.osx-arm64.build-variants]
+c_compiler = ["clang"]
+c_compiler_version = ["21"]
+cxx_compiler = ["clangxx"]
+cxx_compiler_version = ["21"]
+c_stdlib = ["macosx_deployment_target"]
+c_stdlib_version = ["11.0"]

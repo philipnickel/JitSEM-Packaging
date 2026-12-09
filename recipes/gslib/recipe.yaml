@@ -1,0 +1,69 @@
+# GSLIB for our conda channel (../../README.md): the Nek5000
+# gather-scatter and findpts library that MFEM 4.10 uses for
+# FindPointsGSLIB (MFEM_USE_GSLIB), the version MFEM fetches itself and
+# Spack's mfem+gslib uses. Not on conda-forge.
+#
+# Shared (conda-forge prefers it) instead of the static -fPIC archive the
+# earlier MFEM recipe linked into libmfem: MFEM's FindGSLIB looks for library `gs`
+# either way, and MFEMConfig.cmake then references a library that ships in
+# its own package rather than a build-tree archive.
+context:
+  version: 1.0.9
+  # Raise it with any change to the recipe or its source: CI skips a package whose file is
+  # already on the channel (.github/workflows/publish.yml).
+  build: 5
+
+package:
+  name: gslib
+  version: ${{ version }}
+
+source:
+  url: https://github.com/Nek5000/gslib/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 572c78b1ca4ddda75ec85c6299ee0597459f4dbf5170b9faa6de4c435dcdc80b
+
+build:
+  number: ${{ build }}
+  # conda-forge's MPI variant convention: mpi_<impl>_h<hash>_<number>.
+  script:
+    # Plain Makefile. MPI=1 defines GSLIB_USE_MPI (written into
+    # include/gslib/config.h); SHARED=1 adds -fPIC and, on macOS, an
+    # @rpath install name. CFLAGS/LDFLAGS carry conda-forge's flags. On
+    # Linux the Makefile sets no SONAME, so consumers linking it by path
+    # would record that path in DT_NEEDED; give it one.
+    - if [[ "${target_platform}" == linux-* ]]; then export LDFLAGS="${LDFLAGS} -Wl,-soname,libgs.so"; fi
+    # Portable, not native: these packages are published (../../README.md, "Compiler
+    # flags"). The native speed is the kernels OCCA compiles at run time.
+    # mpicc calls the compiler MPICH was built with (GCC's name on
+    # linux-64) unless told otherwise; the workspace compiler is clang.
+    - export MPICH_CC="${CC}"
+    - make CC=$PREFIX/bin/mpicc MPI=1 STATIC=0 SHARED=1 CFLAGS="${CFLAGS} -O3" LDFLAGS="${LDFLAGS}" lib
+    - make CC=$PREFIX/bin/mpicc MPI=1 STATIC=0 SHARED=1 CFLAGS="${CFLAGS} -O3" LDFLAGS="${LDFLAGS}" DESTDIR=$PREFIX install
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    # The glibc floor (the workspace's build variants, ../pixi.toml).
+    - ${{ stdlib('c') }}
+    - make
+  host:
+    - mpich 5.0.*
+  run_exports:
+    # No ABI promise between releases.
+    - ${{ pin_subpackage('gslib', upper_bound='x.x.x') }}
+
+tests:
+  - package_contents:
+      include:
+        - gslib.h
+        - gslib/config.h
+        - gslib/findpts.h
+      lib:
+        - gs
+  - script:
+      - grep -q 'GSLIB_USE_MPI' $PREFIX/include/gslib/config.h
+
+about:
+  homepage: https://github.com/Nek5000/gslib
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: Nek5000 gather-scatter and findpts library (MPI build)

@@ -1,0 +1,86 @@
+# libCEED: element-wise operator evaluation with interchangeable backends,
+# from the CEED project. MFEM is built against it (MFEM_USE_CEED, ../mfem), so
+# MFEM's `ceed-cpu` device runs libCEED's operators in the same process as
+# MFEM's own partial assembly and jitsem; the bake-off (../../bakeoff) times
+# all three. Not on conda-forge.
+#
+# The processor backends only (/cpu/self/ref, opt, and avx where the
+# processor has it). No CUDA, HIP, SYCL, MAGMA or LIBXSMM: the Makefile turns a
+# backend on when it finds that library, and none of them is in the build
+# environment.
+#
+# MFEM 4.10 (September 2026) asks for libCEED >= 0.12.0 (its INSTALL); the 1.x
+# releases came after it, so that MFEM builds against this one is shown by the
+# build of ../mfem and by nothing else.
+context:
+  version: 1.1.2
+  # Raise it with any change to the recipe or its source: CI skips a package whose file is
+  # already on the channel (.github/workflows/publish.yml).
+  build: 5
+  # Tag v1.1.2.
+  commit: 3e4923a9e20c2077457664cae137ca59c1438064
+
+package:
+  name: libceed
+  version: ${{ version }}
+
+source:
+  git: https://github.com/CEED/libCEED.git
+  rev: ${{ commit }}
+
+build:
+  number: ${{ build }}
+  script:
+    # The Makefile sets no SONAME on Linux, so a consumer linking the library
+    # by path (MFEM does) would record that path in DT_NEEDED; give it one.
+    - if [[ "${target_platform}" == linux-* ]]; then export LDFLAGS="${LDFLAGS} -Wl,-soname,libceed.so"; fi
+    # The Makefile takes CFLAGS and CXXFLAGS from the environment in place of
+    # its own, and adds -fPIC to them. So they carry conda-forge's flags, then
+    # what the Makefile would have chosen itself (its OPT, with -O3 for -O, and
+    # the language standards). Portable, not native: this package is published
+    # (../../README.md, "Compiler flags").
+    - export CFLAGS="${CFLAGS} -O3 -ffp-contract=fast -fopenmp-simd -std=c11"
+    - export CXXFLAGS="${CXXFLAGS} -O3 -ffp-contract=fast -fopenmp-simd -std=c++11"
+    - make -j${CPU_COUNT} lib
+    - make install prefix=$PREFIX
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    # The code-generating processor backend (backends/cpu-gen) is C++.
+    - ${{ compiler('cxx') }}
+    # The glibc floor (the workspace's build variants, ../pixi.toml).
+    - ${{ stdlib('c') }}
+    - make
+  run_exports:
+    # The interface is stable within a minor release since 1.0.
+    - ${{ pin_subpackage('libceed', upper_bound='x.x') }}
+
+tests:
+  - package_contents:
+      include:
+        - ceed.h
+        - ceed/ceed.h
+        - ceed/backend.h
+      lib:
+        - ceed
+      files:
+        - lib/pkgconfig/ceed.pc
+  # A C consumer starts a processor backend.
+  - script:
+      - ${CC} ${CFLAGS} test-c/main.c -I$PREFIX/include -L$PREFIX/lib -Wl,-rpath,$PREFIX/lib -lceed -o libceed_smoke
+      - ./libceed_smoke > smoke.txt 2>&1
+      - cat smoke.txt
+      - grep -q 'libceed_smoke /cpu/self/opt/blocked' smoke.txt
+    requirements:
+      run:
+        - ${{ compiler('c') }}
+    files:
+      recipe:
+        - test-c/
+
+about:
+  homepage: https://libceed.org
+  license: BSD-2-Clause
+  license_file: LICENSE
+  summary: libCEED, element-wise operator evaluation for high-order discretizations (processor backends)

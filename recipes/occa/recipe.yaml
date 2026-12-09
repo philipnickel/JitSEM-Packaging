@@ -1,0 +1,77 @@
+# OCCA for jitsem, whose forms' kernels are OKL. OCCA
+# translates OKL kernels at run time to C++ (its Serial and OpenMP modes here) and compiles them (JIT,
+# cached in $OCCA_CACHE_DIR). conda-forge has no OCCA package.
+#
+# Source: upstream v2.0.0 plus three commits (macOS sys.cpp fix c0c601f8 among them), pinned by commit.
+# Patches (not yet upstream):
+#  - occa-arm64-variadic-abi.patch: the launcher calls kernels through a variadic function pointer, which on
+#    Apple arm64 passes the arguments on the stack while the kernel reads registers: every mode crashed
+#    (libocca/occa#810, open). The runFunction switch casts to fixed-arity, non-variadic types instead.
+#  - occa-hash-ctime.patch: a missing <ctime> include (std::time) with newer libc++.
+#
+# CPU modes only. The Metal build and its patches (the double-float source filter, batched launches) are
+# on experimental/metal (dgns#486).
+context:
+  version: 2.0.0
+  # Raise it with any change to the recipe or its source: CI skips a package whose file is
+  # already on the channel (.github/workflows/publish.yml).
+  build: 5
+  # Upstream v2.0.0 plus three commits (above).
+  commit: 65efd39c1fd1fe1de0317f4ed5b176bd142303dc
+
+package:
+  name: occa
+  version: ${{ version }}
+
+# From git, pinned by commit (GitHub's archive endpoint is not reachable from every build machine:
+# the cloud sessions' proxy refuses it).
+source:
+  git: https://github.com/libocca/occa.git
+  rev: ${{ commit }}
+  patches:
+    - occa-arm64-variadic-abi.patch
+    - occa-hash-ctime.patch
+
+build:
+  number: ${{ build }}
+  script:
+    # Portable, not native: this package is published. What it runs is compiled at run
+    # time from the kernels, and that compilation is native (pixi.toml, OCCA_CXXFLAGS).
+    - cmake -S . -B build -G Ninja ${CMAKE_ARGS}
+        -DCMAKE_BUILD_TYPE=Release
+        -DOCCA_ENABLE_METAL=OFF -DOCCA_ENABLE_OPENMP=ON
+        -DOCCA_ENABLE_CUDA=OFF -DOCCA_ENABLE_HIP=OFF -DOCCA_ENABLE_OPENCL=OFF -DOCCA_ENABLE_DPCPP=OFF
+        -DOCCA_ENABLE_FORTRAN=OFF -DOCCA_ENABLE_TESTS=OFF -DOCCA_ENABLE_EXAMPLES=OFF
+    - cmake --build build --parallel ${CPU_COUNT}
+    - cmake --install build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib('c') }}
+    - cmake >=3.21
+    - ninja
+  host:
+    - llvm-openmp
+  run:
+    # OCCA compiles kernels at run time: the Serial/OpenMP modes need a C++ compiler (dgns's own run
+    # dependencies carry one).
+    - llvm-openmp
+  run_exports:
+    - ${{ pin_subpackage('occa', upper_bound='x.x.x') }}
+
+tests:
+  - package_contents:
+      lib:
+        - occa
+      include:
+        - occa.hpp
+      bin:
+        - occa
+
+about:
+  homepage: https://libocca.org
+  license: MIT
+  license_file: LICENSE
+  summary: Portable kernel language and JIT runtime (CPU modes Serial and OpenMP in this build)

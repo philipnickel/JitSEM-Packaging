@@ -1,0 +1,126 @@
+# PETSc from our fork (github.com/philipnickel/petsc, branch jitsem), with conda-forge's recipe
+# (petsc-feedstock 6750f0a, 3.25.6 build 0) cut to the one variant jitsem uses: real numbers, MPICH,
+# no CUDA. Every package conda-forge configures PETSc with is kept, Fortran bindings included, so
+# conda-forge's DOLFINx, built against conda-forge's PETSc 3.25, loads this one unchanged.
+#
+# What differs from the feedstock:
+# - the source is the fork at one commit (`rev`), not the PyPI tarball;
+# - the build string says `jitsem` (`real_jitsem_h<hash>_<n>`): it still matches conda-forge's
+#   `petsc * real_*`, and `pixi list` shows which PETSc is installed;
+# - mpicc, mpicxx and mpifort call the workspace's compilers (clang on every platform), not the
+#   ones MPICH was built with (build.sh);
+# - OCCA (from the jitsem-stack channel) is configured in, for VECOCCA (`-vec_type occa`) and
+#   PETSC_DEVICE_OCCA. It makes OCCA a PETSc device package (PETSC_HAVE_DEVICE), which adds fields
+#   at the end of the private Vec and Mat structs and to PetscEventPerfInfo, so SLEPc is built
+#   against this PETSc too (../slepc).
+# Portable: conda-forge's flags and no -march.
+#
+# A new commit of the fork: set `rev` here and in ../petsc4py and raise both `build`s. A new
+# upstream release merged into the branch: set `version` here and in ../petsc4py, and the
+# slepc and slepc4py releases that go with it.
+context:
+  version: 3.25.6
+  # The fork's branch jitsem (upstream v3.25.6 with the OCCA device, VECOCCA and -pc_precision).
+  # Move it in ../petsc and ../petsc4py together, and raise `build` in both.
+  rev: 6126946afa4ac6119fa8f6631b8453f6e1344ac9
+  # Raise it with any change to the recipe or its source: CI skips a package whose file is
+  # already on the channel (.github/workflows/publish.yml).
+  build: 0
+
+package:
+  name: petsc
+  version: ${{ version }}
+
+source:
+  git: https://github.com/philipnickel/petsc.git
+  rev: ${{ rev }}
+  patches:
+    # conda-forge's: configure must not take a compiler's "ignored" warning for an unsupported
+    # flag, and PETSc.pc's Cflags hold no CPPFLAGS.
+    - ignore-not-invalid.patch
+    - no-cppflags-in-pkgconfig-cflags.patch
+
+build:
+  number: ${{ build }}
+  # conda-forge's string for the real, non-CUDA variant, marked as ours: petsc4py, SLEPc, mfem
+  # and DOLFINx ask for `petsc * real_*`.
+  string: real_jitsem_h${{ hash }}_${{ build }}
+  skip: win
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ compiler('fortran') }}
+    - if: osx
+      then:
+        - cctools
+    - bison
+    - diffutils
+    - make
+    - pkg-config
+    - python 3.12.*
+    - gnuconfig
+  host:
+    - libblas
+    - liblapack
+    - cmake
+    - mpich 5.0.*
+    - yaml
+    # OpenMP for clang (conda-forge's GCC build on linux-64 uses libgomp).
+    - llvm-openmp
+    - hypre 3.2.*
+    - occa 2.0.*
+    - libhwloc
+    - metis 5.1.*
+    - parmetis
+    - libptscotch
+    - scalapack
+    - superlu
+    - superlu_dist
+    - libscotch * int32_*
+    - mumps-mpi
+    - libamd
+    - libcholmod
+    - libklu
+    - libspqr
+    - libumfpack
+    - hdf5 1.14.* mpi_mpich_*
+    - fftw * mpi_mpich_*
+    - zlib 1.3.*
+  run_exports:
+    weak:
+      - ${{ pin_subpackage('petsc', upper_bound='x.x') }}
+      - petsc * real_jitsem_*
+
+tests:
+  - files:
+      recipe:
+        - run_test.sh
+        - tests/ex1.c
+        - tests/ex1f.F90
+        - tests/exocca.c
+        - tests/makefile
+    requirements:
+      run:
+        - pkg-config
+        - make
+        - ${{ compiler('c') }}
+        - ${{ compiler('cxx') }}
+        - ${{ compiler('fortran') }}
+    script:
+      - export MPICH_CC=$CC MPICH_CXX=$CXX MPICH_FC=$FC
+      - grep -q 'define PETSC_HAVE_HDF5 1' $PREFIX/include/petscconf.h
+      - grep -q 'define PETSC_HAVE_HYPRE 1' $PREFIX/include/petscconf.h
+      - grep -q 'define PETSC_HAVE_MUMPS 1' $PREFIX/include/petscconf.h
+      - grep -q 'define PETSC_HAVE_OCCA 1' $PREFIX/include/petscconf.h
+      - bash run_test.sh
+
+about:
+  summary: "PETSc from github.com/philipnickel/petsc (real, MPICH), configured as conda-forge's"
+  license: BSD-2-Clause
+  license_file: LICENSE
+  homepage: https://petsc.org/
+  repository: https://github.com/philipnickel/petsc

@@ -1,0 +1,91 @@
+name: Publish
+
+# Builds every package under recipes/ (pixi.toml) for linux-64 and osx-arm64, runs the recipes'
+# tests, and uploads to https://prefix.dev/philipnickel/jitsem-stack what the channel does not hold
+# yet. `pixi publish` skips a package whose file is already there, so a run on an unchanged
+# workspace uploads nothing, and a changed recipe must raise its build number (README.md).
+#
+# Authentication is a short-lived OIDC token (prefix.dev trusted publishing), not a secret: the
+# channel's Trusted Publishers names this repository and this workflow file (publish.yml), so the
+# file keeps its name. prefix.dev does not check the branch; PUBLISH below does.
+#
+# Triggers: a recipe change on main; the PETSc fork, after a push to its jitsem branch
+# (`repository_dispatch` of type fork-updated); a weekly run that catches anything missed; and by
+# hand. A pull request builds and tests and uploads nothing.
+
+on:
+  push:
+    branches: [main]
+    paths: [pixi.toml, "recipes/**", .github/workflows/publish.yml]
+  pull_request:
+    branches: [main]
+  repository_dispatch:
+    types: [fork-updated]
+  schedule:
+    # Mondays 04:00 UTC.
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: publish-${{ github.ref }}
+  # A newer commit on a pull request replaces the build of the older one; uploads run to the end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  STACK_CHANNEL: https://prefix.dev/philipnickel/jitsem-stack
+  # Upload only from main of this repository, whatever started the run.
+  PUBLISH: ${{ github.repository == 'philipnickel/JitSEM-Packaging' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+
+jobs:
+  publish:
+    name: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-64
+            runner: ubuntu-latest
+          - platform: osx-arm64
+            runner: macos-15
+    # `pixi publish` builds for the machine it runs on, so the platform is the runner.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      # The OIDC token prefix.dev exchanges for an upload credential.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          # Nothing to install: the job builds packages, not an environment.
+          run-install: false
+          # Credentials only for an upload: with no host the action sets up none.
+          auth-host: ${{ env.PUBLISH == 'true' && 'prefix.dev' || '' }}
+          auth-workload-identity: ${{ env.PUBLISH }}
+
+      # pixi's record of the packages it built, so a package whose recipe and source did not
+      # change is not built again. Saved by every run, restored from the newest of the platform.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .pixi/artifacts-v0
+            .pixi/meta-v0
+          key: pixi-build-${{ matrix.platform }}-${{ hashFiles('pixi.toml', 'recipes/**') }}-${{ github.run_id }}
+          restore-keys: pixi-build-${{ matrix.platform }}-
+
+      - name: What would be built
+        run: pixi publish --dry-run --target-dir output
+
+      - name: Build and test
+        if: env.PUBLISH != 'true'
+        run: pixi publish --target-dir output
+
+      - name: Build, test and upload what the channel lacks
+        if: env.PUBLISH == 'true'
+        run: pixi publish --target-channel "$STACK_CHANNEL"
