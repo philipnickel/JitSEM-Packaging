@@ -75,7 +75,8 @@ requirements:
     - hypre 3.2.*
     - occa 2.0.*
     - libhwloc
-    - metis 5.1.*
+    # conda-forge's PETSc 3.25 is on 5.1.0 and pins it at x.x.x; ../mfem holds the same.
+    - metis 5.1.0.*
     - parmetis
     - libptscotch
     - scalapack
