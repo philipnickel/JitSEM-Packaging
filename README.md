@@ -1,1 +1,65 @@
-# JitSEM-stack
+# JitSEM-Packaging
+
+What [JitSEM](https://github.com/philipnickel/JitSEM) stands on: other people's code, built our way,
+and published to the conda channel **https://prefix.dev/philipnickel/jitsem-stack** for linux-64
+and osx-arm64. JitSEM lists the channel and installs these packages; it builds none of them.
+
+| Recipe | Package | Source | What |
+|---|---|---|---|
+| `gslib/` | `gslib` 1.0.9 | release tarball | Nek5000's gather-scatter and findpts library, for MFEM's `FindPointsGSLIB` |
+| `caliper/` | `caliper` 2.15.0 | release tarball + 2 patches | LLNL Caliper, behind MFEM's `MFEM_PERF_*` regions |
+| `libceed/` | `libceed` 1.1.2 | git commit | libCEED's processor backends, for MFEM's `ceed-cpu` device |
+| `occa/` | `occa` 2.0.0 | git commit + 2 patches | The kernel language and JIT runtime of jitsem's kernels |
+| `mfem/` | `mfem` 4.10.0 | tag `v4.10` | MFEM, shared, flag `arch:generic` (below) |
+| `petsc/` | `petsc` 3.25.6 | [our fork](https://github.com/philipnickel/petsc), branch `jitsem`, one commit | PETSc with OCCA (`PETSC_DEVICE_OCCA`, `VECOCCA`), configured as conda-forge's |
+| `petsc4py/` | `petsc4py` 3.25.6 | the same commit | One abi3 package for Python 3.11 and newer |
+| `slepc/` | `slepc` 3.25.2 | release tarball | SLEPc on our PETSc |
+| `slepc4py/` | `slepc4py` 3.25.2 | PyPI sdist | One abi3 package for Python 3.11 and newer |
+
+PETSc, petsc4py, SLEPc and slepc4py carry `jitsem` in their build strings (`real_jitsem_h…_N`,
+`jitsem_h…_N`). They still match conda-forge's `petsc * real_*`, so conda-forge's DOLFINx loads our
+PETSc. PETSc and SLEPc export `real_jitsem_*`, so whatever is built against them runs only with ours.
+SLEPc is built here, not taken from conda-forge, because the OCCA device changes the layout of
+PETSc's private Vec and Mat structs.
+
+## Publishing
+
+`.github/workflows/publish.yml` runs `pixi publish` on both platforms. It builds every package in
+dependency order, runs the recipes' tests, and uploads what the channel lacks. A package whose file
+is already on the channel is skipped, so **a change to a recipe or its source must raise that
+recipe's `build`** (or its version). It runs on a recipe change on `main`, when the PETSc fork asks
+(`repository_dispatch`, type `fork-updated`), weekly, and by hand. Pull requests build and test
+only. Uploads use prefix.dev trusted publishing (OIDC): the channel trusts this repository's
+`publish.yml`, and no key is stored.
+
+A new commit of the fork: set `rev` in `recipes/petsc` and `recipes/petsc4py`, and raise both
+`build`s.
+
+Locally:
+
+```sh
+pixi publish --dry-run --target-dir output   # what would be built, and the build strings
+pixi publish --target-dir output             # build and test everything into ./output
+```
+
+## Compiler flags
+
+**What is published is portable; what is measured is native** (JitSEM decision 2026-12-07).
+Everything here is built with conda-forge's flags and nothing that names a processor, because a
+package in the channel has to run on the machine of whoever installs it. jitsem's speed does not
+come from these libraries: OCCA compiles the kernels when they first run, with
+`OCCA_CXXFLAGS = "-O3 -march=native"`, for the machine they run on.
+
+MFEM is the one package that is also measured, so its recipe has a build variant `arch`
+(`generic` or `native`). Each build records it as a repodata v3 flag (CEP-45),
+`mfem[flags=[arch:native]]`. Only `generic` is built and published here (`pixi.toml`); the
+benchmark workspace builds `native` from this recipe for the machine that measures. The published
+`mfem` is a v3 package, so the channel needs "Repodata v3 uploads" enabled.
+
+`mfem` is also built with `-fno-builtin-strlen`. Installing a package rewrites the build prefix
+inside its libraries to the real one and pads the rest with zero bytes. A string made from such a
+path with a length the compiler worked out keeps the padding: MFEM's path to its libCEED kernels
+did (linux-64, 2026-12-03). With the flag the length is measured when the program runs.
+
+One compiler family everywhere: clang 21, with the glibc 2.28 sysroot on linux-64 and macOS 11.0
+as the deployment target on osx-arm64 (`pixi.toml`).

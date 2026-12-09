@@ -1,0 +1,9 @@
+# OCCA, the kernel language and JIT runtime of the forms' kernels. Upstream
+# needs two patches (recipe.yaml), so it is built from the recipe.
+[package]
+name = "occa"
+version = "2.0.0"
+publish = true
+
+[package.build]
+backend = { name = "pixi-build-rattler-build", version = "*" }

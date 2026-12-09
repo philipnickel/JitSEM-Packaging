@@ -1,0 +1,9 @@
+diff --git a/src/utils/hash.cpp b/src/utils/hash.cpp
+index 4afbc587..9e7d44d4 100644
+--- a/src/utils/hash.cpp
++++ b/src/utils/hash.cpp
+@@ -1,3 +1,4 @@
++#include <ctime>
+ #include <random>
+ #include <sstream>
+ #include <stdint.h>
