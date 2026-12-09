@@ -41,8 +41,8 @@ requirements:
     - python 3.12.*
     - gnuconfig
   host:
-    - libblas
-    - liblapack
+    - libblas 3.11.*
+    - liblapack 3.11.*
     - mpich 5.0.*
     # Ours (../petsc), by name: pixi.toml says where it comes from.
     - petsc ${{ version_xy }}.* real_jitsem_*
