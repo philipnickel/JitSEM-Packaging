@@ -119,8 +119,9 @@ else
 fi
 OCCA_DIR="$PREFIX" OCCA_CXX="$CXX" OCCA_CACHE_DIR="$SRC_DIR/occa-cache" \
   make test query='requires' queryval='*occa*' 2>&1 | tee occa-tests.log
-grep -q '^# success [1-9]' occa-tests.log || { echo "No OCCA test ran"; exit 1; }
-if grep -q '^# FAILED' occa-tests.log; then
+# Judge by the TAP lines: the harness's summary (report_tests.py) is not printed in this build.
+grep -v '# SKIP' occa-tests.log | grep -q '^ *ok ' || { echo "No OCCA test ran"; exit 1; }
+if grep -q '^ *not ok ' occa-tests.log; then
   echo "PETSc's OCCA tests failed"
   exit 1
 fi
