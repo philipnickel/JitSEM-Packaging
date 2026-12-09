@@ -9,15 +9,17 @@
 #    (libocca/occa#810, open). The runFunction switch casts to fixed-arity, non-variadic types instead.
 #  - occa-hash-ctime.patch: a missing <ctime> include (std::time) with newer libc++.
 #
-# CPU modes only. The Metal build and its patches (the double-float source filter, batched launches) are
-# on experimental/metal (dgns#486).
+# Serial and OpenMP everywhere; Metal too on macOS (kernels compiled at run time with `xcrun metal`,
+# which needs the Xcode command line tools on the machine that runs them).
 context:
   version: 2.0.0
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 6
+  build: 7
   # Upstream v2.0.0 plus three commits (above).
   commit: 65efd39c1fd1fe1de0317f4ed5b176bd142303dc
+  # Metal on macOS only
+  metal: ${{ 'ON' if osx else 'OFF' }}
 
 package:
   name: occa
@@ -39,7 +41,7 @@ build:
     # time from the kernels, and that compilation is native (pixi.toml, OCCA_CXXFLAGS).
     - cmake -S . -B build -G Ninja ${CMAKE_ARGS}
         -DCMAKE_BUILD_TYPE=Release
-        -DOCCA_ENABLE_METAL=OFF -DOCCA_ENABLE_OPENMP=ON
+        -DOCCA_ENABLE_METAL=${{ metal }} -DOCCA_ENABLE_OPENMP=ON
         -DOCCA_ENABLE_CUDA=OFF -DOCCA_ENABLE_HIP=OFF -DOCCA_ENABLE_OPENCL=OFF -DOCCA_ENABLE_DPCPP=OFF
         -DOCCA_ENABLE_FORTRAN=OFF -DOCCA_ENABLE_TESTS=OFF -DOCCA_ENABLE_EXAMPLES=OFF
     - cmake --build build --parallel ${CPU_COUNT}
