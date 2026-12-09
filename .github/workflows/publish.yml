@@ -2,8 +2,9 @@ name: Publish
 
 # Builds every package under recipes/ (pixi.toml) for linux-64 and osx-arm64, runs the recipes'
 # tests, and uploads to https://prefix.dev/philipnickel/jitsem-stack what the channel does not hold
-# yet. The upload skips a package whose file is already there, so a run on an unchanged
-# workspace uploads nothing, and a changed recipe must raise its build number (README.md).
+# yet. A package whose exact file is already there is neither built nor uploaded: the packages that
+# are built take it from the channel. So a run on an unchanged workspace builds nothing, and a
+# changed recipe must raise its build number (README.md).
 #
 # Two stages. `build` builds and tests each platform with no credentials and keeps the packages
 # as the run's artifacts. `upload` runs once both platforms passed, on main only, and uploads
@@ -17,7 +18,7 @@ name: Publish
 # Triggers: a recipe change on main, which includes Renovate's merges of a new fork commit
 # (renovate.json); `repository_dispatch` of type fork-updated; a weekly run that catches anything
 # missed; and by hand. A pull request builds and tests, uploads nothing, and keeps its packages as
-# the run's artifacts. Every run saves pixi's build records, and a pull request starts from main's.
+# the run's artifacts.
 
 on:
   push:
@@ -63,25 +64,19 @@ jobs:
           # Nothing to install: the job builds packages, not an environment.
           run-install: false
 
-      # pixi's record of the packages it built, so a package whose recipe and source did not
-      # change is not built again. Saved by every run, restored from the newest of the platform
-      # that this branch can see: its own, or main's.
-      - uses: actions/cache@v4
-        with:
-          path: |
-            .pixi/artifacts-v0
-            .pixi/meta-v0
-          key: pixi-build-${{ matrix.platform }}-${{ hashFiles('pixi.toml', 'recipes/**') }}-${{ github.run_id }}
-          restore-keys: pixi-build-${{ matrix.platform }}-
+      # A package whose exact file (name, version, build string) is already on the channel is not
+      # built: the packages that are built take it from the channel (.github/scripts).
+      - name: Leave out what the channel holds
+        id: plan
+        run: python3 .github/scripts/use_published.py
 
-      - name: What will be built
-        run: pixi publish --dry-run --target-dir output
-
-      # Every package in dependency order, each with its recipe's tests.
+      # The rest in dependency order, each with its recipe's tests.
       - name: Build and test
+        if: steps.plan.outputs.build == 'true'
         run: pixi publish --target-dir output
 
       - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.build == 'true'
         with:
           name: packages-${{ matrix.platform }}
           path: output/*.conda
@@ -102,7 +97,12 @@ jobs:
           path: output
           merge-multiple: true
 
+      - name: Anything to upload
+        id: files
+        run: echo "any=$(ls output/*.conda >/dev/null 2>&1 && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - uses: prefix-dev/setup-pixi@v0.11.3
+        if: steps.files.outputs.any == 'true'
         with:
           pixi-version: v0.86.0
           run-install: false
@@ -111,4 +111,5 @@ jobs:
 
       # What the channel already holds is skipped: an unchanged package keeps its file name.
       - name: Upload what the channel lacks
+        if: steps.files.outputs.any == 'true'
         run: pixi upload prefix --channel philipnickel/jitsem-stack --skip-existing output/*.conda
