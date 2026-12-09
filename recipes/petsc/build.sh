@@ -112,6 +112,10 @@ make MAKE_NP=${CPU_COUNT}
 # when they first run, with the installed headers (OCCA_DIR) and this build's C++ compiler.
 if [[ $(uname) == Darwin ]]; then
   export HYDRA_IFACE=lo0
+else
+  # MPICH's UCX otherwise opens the runner's InfiniBand-like device (ud_verbs/mana) and
+  # MPI_Init fails with "Address not valid"; shared memory and TCP are enough on one node.
+  export UCX_TLS=self,sm,tcp
 fi
 OCCA_DIR="$PREFIX" OCCA_CXX="$CXX" OCCA_CACHE_DIR="$SRC_DIR/occa-cache" \
   make test query='requires' queryval='*occa*' 2>&1 | tee occa-tests.log
