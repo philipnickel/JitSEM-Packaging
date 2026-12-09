@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["custom.regex", "github-actions"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The commit of the PETSc fork's branch jitsem that petsc, petsc4py, slepc and slepc4py are built from",
+      "managerFilePatterns": ["/^recipes/(petsc|petsc4py|slepc|slepc4py)/recipe\\.yaml$/"],
+      "matchStrings": ["petsc_rev: (?<currentDigest>[0-9a-f]{40})\\n"],
+      "depNameTemplate": "petsc-fork",
+      "packageNameTemplate": "https://github.com/philipnickel/petsc",
+      "currentValueTemplate": "jitsem",
+      "datasourceTemplate": "git-refs"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "A new fork commit: one pull request for all four recipes, merged by Renovate once its build and tests pass, which publishes",
+      "matchDepNames": ["petsc-fork"],
+      "groupName": "PETSc fork",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false,
+      "schedule": ["at any time"],
+      "minimumReleaseAge": null
+    }
+  ]
+}

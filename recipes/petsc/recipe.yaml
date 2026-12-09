@@ -4,7 +4,7 @@
 # conda-forge's DOLFINx, built against conda-forge's PETSc 3.25, loads this one unchanged.
 #
 # What differs from the feedstock:
-# - the source is the fork at one commit (`rev`), not the PyPI tarball;
+# - the source is the fork at one commit (`petsc_rev`), not the PyPI tarball;
 # - the build string says `jitsem` (`real_jitsem_h<hash>_<n>`): it still matches conda-forge's
 #   `petsc * real_*`, and `pixi list` shows which PETSc is installed;
 # - mpicc, mpicxx and mpifort call the workspace's compilers (clang on every platform), not the
@@ -15,14 +15,15 @@
 #   against this PETSc too (../slepc).
 # Portable: conda-forge's flags and no -march.
 #
-# A new commit of the fork: set `rev` here and in ../petsc4py and raise both `build`s. A new
-# upstream release merged into the branch: set `version` here and in ../petsc4py, and the
+# A new commit of the fork comes as a Renovate pull request that moves `petsc_rev` in all four
+# recipes. A new upstream release merged into the branch: set `version` here and in ../petsc4py, and the
 # slepc and slepc4py releases that go with it.
 context:
   version: 3.25.6
-  # The fork's branch jitsem (upstream v3.25.6 with the OCCA device, VECOCCA and -pc_precision).
-  # Move it in ../petsc and ../petsc4py together, and raise `build` in both.
-  rev: 6126946afa4ac6119fa8f6631b8453f6e1344ac9
+  # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
+  # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
+  # package even at the same build number.
+  petsc_rev: 6126946afa4ac6119fa8f6631b8453f6e1344ac9
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
   build: 0
@@ -33,7 +34,7 @@ package:
 
 source:
   git: https://github.com/philipnickel/petsc.git
-  rev: ${{ rev }}
+  rev: ${{ petsc_rev }}
   patches:
     # conda-forge's: configure must not take a compiler's "ignored" warning for an unsupported
     # flag, and PETSc.pc's Cflags hold no CPPFLAGS.
@@ -44,7 +45,7 @@ build:
   number: ${{ build }}
   # conda-forge's string for the real, non-CUDA variant, marked as ours: petsc4py, SLEPc, mfem
   # and DOLFINx ask for `petsc * real_*`.
-  string: real_jitsem_h${{ hash }}_${{ build }}
+  string: real_jitsem_g${{ petsc_rev[:7] }}_h${{ hash }}_${{ build }}
   skip: win
   script: build.sh
 
@@ -74,7 +75,8 @@ requirements:
     - hypre 3.2.*
     - occa 2.0.*
     - libhwloc
-    - metis 5.1.*
+    # conda-forge's PETSc 3.25 is on 5.1.0 and pins it at x.x.x; ../mfem holds the same.
+    - metis 5.1.0.*
     - parmetis
     - libptscotch
     - scalapack
@@ -93,7 +95,7 @@ requirements:
   run_exports:
     weak:
       - ${{ pin_subpackage('petsc', upper_bound='x.x') }}
-      - petsc * real_jitsem_*
+      - petsc * real_jitsem_g${{ petsc_rev[:7] }}_*
 
 tests:
   - files:

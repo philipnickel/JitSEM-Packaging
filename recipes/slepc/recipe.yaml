@@ -7,6 +7,10 @@
 # (`real_jitsem_*`, from ../petsc), and mpicc calls the workspace's compilers (build.sh).
 context:
   version: "3.25.2"
+  # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
+  # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
+  # package even at the same build number.
+  petsc_rev: 6126946afa4ac6119fa8f6631b8453f6e1344ac9
   sha256: 65795612fd50efd77d151bb884b0075429fe12c532963e38081988a5ed6efbd5
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
@@ -23,7 +27,7 @@ source:
 
 build:
   number: ${{ build }}
-  string: real_jitsem_h${{ hash }}_${{ build }}
+  string: real_jitsem_g${{ petsc_rev[:7] }}_h${{ hash }}_${{ build }}
   skip: win
   script: build.sh
 
@@ -46,7 +50,7 @@ requirements:
   run_exports:
     weak:
       - ${{ pin_subpackage('slepc', upper_bound='x.x') }}
-      - slepc * real_jitsem_*
+      - slepc * real_jitsem_g${{ petsc_rev[:7] }}_*
 
 tests:
   - package_contents:
