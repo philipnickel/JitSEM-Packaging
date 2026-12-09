@@ -11,10 +11,10 @@ and osx-arm64. JitSEM lists the channel and installs these packages; it builds n
 | `libceed/` | `libceed` 1.1.2 | git commit | libCEED's processor backends, for MFEM's `ceed-cpu` device |
 | `occa/` | `occa` 2.0.0 | git commit + 2 patches | The kernel language and JIT runtime of jitsem's kernels |
 | `mfem/` | `mfem` 4.10.0 | tag `v4.10` | MFEM, shared, flag `arch:generic` (below) |
-| `petsc/` | `petsc` 3.25.6 | [our fork](https://github.com/philipnickel/petsc), branch `jitsem`, one commit | PETSc with OCCA (`PETSC_DEVICE_OCCA`, `VECOCCA`), configured as conda-forge's |
-| `petsc4py/` | `petsc4py` 3.25.6 | the same commit | One abi3 package for Python 3.11 and newer |
-| `slepc/` | `slepc` 3.25.2 | release tarball | SLEPc on our PETSc |
-| `slepc4py/` | `slepc4py` 3.25.2 | PyPI sdist | One abi3 package for Python 3.11 and newer |
+| `petsc/` | `petsc` 3.26.2 | [our fork](https://github.com/philipnickel/petsc), branch `jitsem`, one commit | PETSc with OCCA (`PETSC_DEVICE_OCCA`, `VECOCCA`), configured as conda-forge's |
+| `petsc4py/` | `petsc4py` 3.26.2 | the same commit | One abi3 package for Python 3.11 and newer |
+| `slepc/` | `slepc` 3.26.1 | release tarball | SLEPc on our PETSc |
+| `slepc4py/` | `slepc4py` 3.26.1 | PyPI sdist | One abi3 package for Python 3.11 and newer |
 
 PETSc, petsc4py, SLEPc and slepc4py carry `jitsem` and the fork commit in their build strings
 (`real_jitsem_g<commit>_h…_N`, `jitsem_g<commit>_h…_N`). They still match conda-forge's `petsc * real_*`, so conda-forge's DOLFINx loads our

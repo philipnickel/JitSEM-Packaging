@@ -6,11 +6,11 @@
 # The source is a git checkout, not the PyPI sdist, so the Cython sources are compiled here
 # (conf/cythonize.py), as conda-forge does too.
 context:
-  version: 3.25.6
+  version: 3.26.2
   # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
   # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
   # package even at the same build number.
-  petsc_rev: 1c4b50eb21c5131b8f0d941f7803acd05ebb56bc
+  petsc_rev: db423a3fbf34d1151fc973c480c506155506d62b
   version_xy: ${{ (version | split('.'))[:2] | join('.') }}
   python_min: "3.11"
   build: 0

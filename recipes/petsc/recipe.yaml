@@ -1,7 +1,7 @@
 # PETSc from our fork (github.com/philipnickel/petsc, branch jitsem), with conda-forge's recipe
-# (petsc-feedstock 6750f0a, 3.25.6 build 0) cut to the one variant jitsem uses: real numbers, MPICH,
+# (petsc-feedstock 6750f0a, 3.25.6 build 0; its 3.26.2 build 1 changes only the version) cut to the one variant jitsem uses: real numbers, MPICH,
 # no CUDA. Every package conda-forge configures PETSc with is kept, Fortran bindings included, so
-# conda-forge's DOLFINx, built against conda-forge's PETSc 3.25, loads this one unchanged.
+# conda-forge's DOLFINx, built against conda-forge's PETSc of the same minor release, loads this one unchanged.
 #
 # What differs from the feedstock:
 # - the source is the fork at one commit (`petsc_rev`), not the PyPI tarball;
@@ -19,11 +19,11 @@
 # recipes. A new upstream release merged into the branch: set `version` here and in ../petsc4py, and the
 # slepc and slepc4py releases that go with it.
 context:
-  version: 3.25.6
+  version: 3.26.2
   # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
   # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
   # package even at the same build number.
-  petsc_rev: 1c4b50eb21c5131b8f0d941f7803acd05ebb56bc
+  petsc_rev: db423a3fbf34d1151fc973c480c506155506d62b
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
   build: 0
