@@ -18,8 +18,10 @@ context:
   build: 7
   # Upstream v2.0.0 plus three commits (above).
   commit: 65efd39c1fd1fe1de0317f4ed5b176bd142303dc
-  # Metal on macOS only
+  # Metal on macOS only. OCCA's FindMETAL joins the framework paths into one bad -F flag and links
+  # only AppKit (undefined _MTLCopyAllDevices), so the frameworks are linked here.
   metal: ${{ 'ON' if osx else 'OFF' }}
+  metal_frameworks: ${{ '-framework Metal -framework CoreServices -framework Foundation' if osx else '' }}
 
 package:
   name: occa
@@ -39,6 +41,7 @@ build:
   script:
     # Portable, not native: this package is published. What it runs is compiled at run
     # time from the kernels, and that compilation is native (pixi.toml, OCCA_CXXFLAGS).
+    - export LDFLAGS="$LDFLAGS ${{ metal_frameworks }}"
     - cmake -S . -B build -G Ninja ${CMAKE_ARGS}
         -DCMAKE_BUILD_TYPE=Release
         -DOCCA_ENABLE_METAL=${{ metal }} -DOCCA_ENABLE_OPENMP=ON
