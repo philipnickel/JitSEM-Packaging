@@ -16,9 +16,9 @@ and osx-arm64. JitSEM lists the channel and installs these packages; it builds n
 | `slepc/` | `slepc` 3.25.2 | release tarball | SLEPc on our PETSc |
 | `slepc4py/` | `slepc4py` 3.25.2 | PyPI sdist | One abi3 package for Python 3.11 and newer |
 
-PETSc, petsc4py, SLEPc and slepc4py carry `jitsem` in their build strings (`real_jitsem_h…_N`,
-`jitsem_h…_N`). They still match conda-forge's `petsc * real_*`, so conda-forge's DOLFINx loads our
-PETSc. PETSc and SLEPc export `real_jitsem_*`, so whatever is built against them runs only with ours.
+PETSc, petsc4py, SLEPc and slepc4py carry `jitsem` and the fork commit in their build strings
+(`real_jitsem_g<commit>_h…_N`, `jitsem_g<commit>_h…_N`). They still match conda-forge's `petsc * real_*`, so conda-forge's DOLFINx loads our
+PETSc. PETSc and SLEPc export their own commit's build, so whatever is built against them runs only with that build.
 SLEPc is built here, not taken from conda-forge, because the OCCA device changes the layout of
 PETSc's private Vec and Mat structs.
 
@@ -32,8 +32,12 @@ recipe's `build`** (or its version). It runs on a recipe change on `main`, when 
 only. Uploads use prefix.dev trusted publishing (OIDC): the channel trusts this repository's
 `publish.yml`, and no key is stored.
 
-A new commit of the fork: set `rev` in `recipes/petsc` and `recipes/petsc4py`, and raise both
-`build`s.
+A new commit of the fork's `jitsem` branch arrives as a Renovate pull request (`renovate.json`)
+that moves `petsc_rev` in the petsc, petsc4py, slepc and slepc4py recipes. Its first seven
+characters are in their build strings (`real_jitsem_g6126946_h…_0`), so no build number is raised,
+and PETSc and SLEPc export that exact commit, so a SLEPc is never installed beside a PETSc it was not
+built against. Renovate merges the pull request once its build and tests pass, and the merge
+publishes. A red one stays open.
 
 Locally:
 

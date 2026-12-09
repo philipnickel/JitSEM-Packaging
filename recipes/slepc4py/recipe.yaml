@@ -4,6 +4,10 @@
 context:
   name: slepc4py
   version: "3.25.2"
+  # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
+  # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
+  # package even at the same build number.
+  petsc_rev: 6126946afa4ac6119fa8f6631b8453f6e1344ac9
   build: 0
   version_xy: ${{ (version | split('.'))[:2] | join('.') }}
   python_min: "3.11"
@@ -18,7 +22,7 @@ source:
 
 build:
   number: ${{ build }}
-  string: jitsem_h${{ hash }}_${{ build }}
+  string: jitsem_g${{ petsc_rev[:7] }}_h${{ hash }}_${{ build }}
   skip: win
   python:
     version_independent: true

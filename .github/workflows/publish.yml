@@ -9,9 +9,10 @@ name: Publish
 # channel's Trusted Publishers names this repository and this workflow file (publish.yml), so the
 # file keeps its name. prefix.dev does not check the branch; PUBLISH below does.
 #
-# Triggers: a recipe change on main; the PETSc fork, after a push to its jitsem branch
-# (`repository_dispatch` of type fork-updated); a weekly run that catches anything missed; and by
-# hand. A pull request builds and tests and uploads nothing.
+# Triggers: a recipe change on main, which includes Renovate's merges of a new fork commit
+# (renovate.json); `repository_dispatch` of type fork-updated; a weekly run that catches anything
+# missed; and by hand. A pull request builds and tests, uploads nothing, and keeps its packages as
+# the run's artifacts. Every run saves pixi's build records, and a pull request starts from main's.
 
 on:
   push:
@@ -70,7 +71,8 @@ jobs:
           auth-workload-identity: ${{ env.PUBLISH }}
 
       # pixi's record of the packages it built, so a package whose recipe and source did not
-      # change is not built again. Saved by every run, restored from the newest of the platform.
+      # change is not built again. Saved by every run, restored from the newest of the platform
+      # that this branch can see: its own, or main's.
       - uses: actions/cache@v4
         with:
           path: |
@@ -85,6 +87,15 @@ jobs:
       - name: Build and test
         if: env.PUBLISH != 'true'
         run: pixi publish --target-dir output
+
+      # A pull request's packages, to install and try before it merges.
+      - name: Keep the packages
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.platform }}
+          path: output/*.conda
+          retention-days: 7
 
       - name: Build, test and upload what the channel lacks
         if: env.PUBLISH == 'true'
