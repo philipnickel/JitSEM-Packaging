@@ -1,0 +1,3 @@
+if [ -n "${_OCCA_DIR_FROM_ACTIVATION:-}" ]; then
+  unset OCCA_DIR _OCCA_DIR_FROM_ACTIVATION
+fi
