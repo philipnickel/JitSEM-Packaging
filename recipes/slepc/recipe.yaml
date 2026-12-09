@@ -1,17 +1,17 @@
 # SLEPc built against our PETSc (../petsc): conda-forge's recipe (slepc-feedstock
-# f8d6e6f, 3.25.2 build 0) cut to the variant jitsem uses: real numbers, MPICH, no CUDA. Built here
+# f8d6e6f, 3.25.2 build 0; its 3.26.1 changes only the version) cut to the variant jitsem uses: real numbers, MPICH, no CUDA. Built here
 # and not taken from conda-forge because the OCCA device package changes the layout of PETSc's
 # private Vec and Mat structs, which SLEPc's compiled code reads.
 #
 # What differs from the feedstock: the build string says `jitsem`, the host PETSc is ours
 # (`real_jitsem_*`, from ../petsc), and mpicc calls the workspace's compilers (build.sh).
 context:
-  version: "3.25.2"
+  version: "3.26.1"
   # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
   # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
   # package even at the same build number.
-  petsc_rev: 1c4b50eb21c5131b8f0d941f7803acd05ebb56bc
-  sha256: 65795612fd50efd77d151bb884b0075429fe12c532963e38081988a5ed6efbd5
+  petsc_rev: db423a3fbf34d1151fc973c480c506155506d62b
+  sha256: d9b8bb27f6402e72e9d8f7ae9a1de241ff772b55d0bf265e8e10c61750f49cb9
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
   build: 0

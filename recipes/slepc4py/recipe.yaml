@@ -1,13 +1,13 @@
 # slepc4py against our petsc4py and SLEPc (../petsc4py, ../slepc): conda-forge's
-# recipe (slepc4py-feedstock 8f0c9e2, 3.25.2 build 0) cut to the variant jitsem uses: real
+# recipe (slepc4py-feedstock 8f0c9e2, 3.25.2 build 0; 3.26.1 changes the version and tests) cut to the variant jitsem uses: real
 # numbers, MPICH, host device, one abi3 package for Python 3.11 and newer, as ../petsc4py.
 context:
   name: slepc4py
-  version: "3.25.2"
+  version: "3.26.1"
   # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
   # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
   # package even at the same build number.
-  petsc_rev: 1c4b50eb21c5131b8f0d941f7803acd05ebb56bc
+  petsc_rev: db423a3fbf34d1151fc973c480c506155506d62b
   build: 0
   version_xy: ${{ (version | split('.'))[:2] | join('.') }}
   python_min: "3.11"
@@ -18,7 +18,7 @@ package:
 
 source:
   url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
-  sha256: 28b750aade266d171a23b0ef2e471f24caa65ef69fba5d12147a916e35f5051e
+  sha256: 52ca65bbb09668ee957569b93308c643a423ea280a6e07e9933054b91c1f9f38
 
 build:
   number: ${{ build }}

@@ -1,7 +1,7 @@
 # slepc4py against our SLEPc and petsc4py (recipe.yaml).
 [package]
 name = "slepc4py"
-version = "3.25.2"
+version = "3.26.1"
 publish = true
 
 [package.build]
