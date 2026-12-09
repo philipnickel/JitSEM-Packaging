@@ -2,12 +2,17 @@ name: Publish
 
 # Builds every package under recipes/ (pixi.toml) for linux-64 and osx-arm64, runs the recipes'
 # tests, and uploads to https://prefix.dev/philipnickel/jitsem-stack what the channel does not hold
-# yet. `pixi publish` skips a package whose file is already there, so a run on an unchanged
+# yet. The upload skips a package whose file is already there, so a run on an unchanged
 # workspace uploads nothing, and a changed recipe must raise its build number (README.md).
 #
-# Authentication is a short-lived OIDC token (prefix.dev trusted publishing), not a secret: the
-# channel's Trusted Publishers names this repository and this workflow file (publish.yml), so the
-# file keeps its name. prefix.dev does not check the branch; PUBLISH below does.
+# Two stages. `build` builds and tests each platform with no credentials and keeps the packages
+# as the run's artifacts. `upload` runs once both platforms passed, on main only, and uploads
+# them. Authentication is a short-lived OIDC token (prefix.dev trusted publishing), not a secret:
+# the channel's Trusted Publishers names this repository and this workflow file (publish.yml), so
+# the file keeps its name. prefix.dev does not check the branch; the `if` of `upload` does. The
+# token is made in `upload`, right before it is used: it expires within the hour a build takes,
+# and an expired token sent with the build's downloads from prefix.dev fails them (401,
+# 2026-12-09).
 #
 # Triggers: a recipe change on main, which includes Renovate's merges of a new fork commit
 # (renovate.json); `repository_dispatch` of type fork-updated; a weekly run that catches anything
@@ -35,13 +40,8 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  STACK_CHANNEL: https://prefix.dev/philipnickel/jitsem-stack
-  # Upload only from main of this repository, whatever started the run.
-  PUBLISH: ${{ github.repository == 'philipnickel/JitSEM-Packaging' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-
 jobs:
-  publish:
+  build:
     name: ${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -54,10 +54,6 @@ jobs:
     # `pixi publish` builds for the machine it runs on, so the platform is the runner.
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
-    permissions:
-      contents: read
-      # The OIDC token prefix.dev exchanges for an upload credential.
-      id-token: write
     steps:
       - uses: actions/checkout@v5
 
@@ -66,9 +62,6 @@ jobs:
           pixi-version: v0.86.0
           # Nothing to install: the job builds packages, not an environment.
           run-install: false
-          # Credentials only for an upload: with no host the action sets up none.
-          auth-host: ${{ env.PUBLISH == 'true' && 'prefix.dev' || '' }}
-          auth-workload-identity: ${{ env.PUBLISH }}
 
       # pixi's record of the packages it built, so a package whose recipe and source did not
       # change is not built again. Saved by every run, restored from the newest of the platform
@@ -81,22 +74,41 @@ jobs:
           key: pixi-build-${{ matrix.platform }}-${{ hashFiles('pixi.toml', 'recipes/**') }}-${{ github.run_id }}
           restore-keys: pixi-build-${{ matrix.platform }}-
 
-      - name: What would be built
+      - name: What will be built
         run: pixi publish --dry-run --target-dir output
 
+      # Every package in dependency order, each with its recipe's tests.
       - name: Build and test
-        if: env.PUBLISH != 'true'
         run: pixi publish --target-dir output
 
-      # A pull request's packages, to install and try before it merges.
-      - name: Keep the packages
-        if: env.PUBLISH != 'true'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: packages-${{ matrix.platform }}
           path: output/*.conda
           retention-days: 7
 
-      - name: Build, test and upload what the channel lacks
-        if: env.PUBLISH == 'true'
-        run: pixi publish --target-channel "$STACK_CHANNEL"
+  upload:
+    needs: build
+    if: needs.build.result == 'success' && github.repository == 'philipnickel/JitSEM-Packaging' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The OIDC token prefix.dev exchanges for an upload credential.
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: output
+          merge-multiple: true
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          run-install: false
+          auth-host: prefix.dev
+          auth-workload-identity: true
+
+      # What the channel already holds is skipped: an unchanged package keeps its file name.
+      - name: Upload what the channel lacks
+        run: pixi upload prefix --channel philipnickel/jitsem-stack --skip-existing output/*.conda
