@@ -13,7 +13,7 @@ context:
   petsc_rev: d61f73b6805a10b073fedb2561790b58d41a2e6d
   version_xy: ${{ (version | split('.'))[:2] | join('.') }}
   python_min: "3.11"
-  build: 0
+  build: 1
 
 package:
   name: petsc4py
@@ -85,6 +85,16 @@ tests:
       - cd src/binding/petsc4py/test
       - python -m unittest -q
       - mpiexec -n 2 python -m unittest -q
+  # PETSc's p4est (../p4est): DMFOREST p4est and p8est, serial and on two ranks.
+  - files:
+      recipe:
+        - tests/forest.py
+    requirements:
+      run:
+        - python 3.13.*
+    script:
+      - python tests/forest.py
+      - mpiexec -n 2 python tests/forest.py
 
 about:
   summary: "petsc4py from github.com/philipnickel/petsc, as conda-forge builds it"

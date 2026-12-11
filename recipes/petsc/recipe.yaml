@@ -9,6 +9,7 @@
 #   `petsc * real_*`, and `pixi list` shows which PETSc is installed;
 # - mpicc, mpicxx and mpifort call the workspace's compilers (clang on every platform), not the
 #   ones MPICH was built with (build.sh);
+# - p4est (../p4est, MPI) is configured in, for DMFOREST's p4est and p8est types (DMP4EST, DMP8EST);
 # - OCCA (from the jitsem-stack channel) is configured in, for VECOCCA (`-vec_type occa`) and
 #   PETSC_DEVICE_OCCA. It makes OCCA a PETSc device package (PETSC_HAVE_DEVICE), which adds fields
 #   at the end of the private Vec and Mat structs and to PetscEventPerfInfo, so SLEPc is built
@@ -26,7 +27,7 @@ context:
   petsc_rev: d61f73b6805a10b073fedb2561790b58d41a2e6d
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 0
+  build: 1
 
 package:
   name: petsc
@@ -74,6 +75,8 @@ requirements:
     - llvm-openmp
     - hypre 3.2.*
     - occa 2.0.*
+    # Ours (../p4est), by name: pixi.toml says where it comes from.
+    - p4est 2.8.* mpi_mpich_*
     - libhwloc
     # conda-forge's PETSc 3.25 is on 5.1.0 and pins it at x.x.x; ../mfem holds the same.
     - metis 5.1.0.*
@@ -92,6 +95,10 @@ requirements:
     - hdf5 1.14.* mpi_mpich_*
     - fftw * mpi_mpich_*
     - zlib 1.3.*
+  run:
+    # p4est makes configure put -lz on PETSc's link line (petscvariables, PETSc.pc), and libz.so
+    # (not libz.so.1) is in zlib, not libzlib.
+    - zlib
   run_exports:
     weak:
       - ${{ pin_subpackage('petsc', upper_bound='x.x') }}
@@ -118,6 +125,7 @@ tests:
       - grep -q 'define PETSC_HAVE_HYPRE 1' $PREFIX/include/petscconf.h
       - grep -q 'define PETSC_HAVE_MUMPS 1' $PREFIX/include/petscconf.h
       - grep -q 'define PETSC_HAVE_OCCA 1' $PREFIX/include/petscconf.h
+      - grep -q 'define PETSC_HAVE_P4EST 1' $PREFIX/include/petscconf.h
       - bash run_test.sh
 
 about:
