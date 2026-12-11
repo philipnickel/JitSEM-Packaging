@@ -57,6 +57,8 @@ python ./configure \
   --with-mpi=1 \
   --with-mumps=1 \
   --with-occa-dir=$PREFIX \
+  --with-p4est=1 \
+  --with-zlib=1 \
   --with-parmetis=1 \
   --with-pthread=1 \
   --with-ptscotch=1 \

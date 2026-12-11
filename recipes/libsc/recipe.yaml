@@ -1,0 +1,59 @@
+# libsc, the support library of p4est (../p4est), with MPI. conda-forge's libsc-feedstock recipe
+# (2.8.7 build 1) with MPICH: conda-forge's has no MPI in its run requirements and no osx-arm64
+# build, and PETSc's DMP4EST needs a parallel p4est. JSON support (jansson) is left out: neither
+# p4est's forest nor PETSc uses it.
+context:
+  version: 2.8.7
+  # Raise it with any change to the recipe or its source: CI skips a package whose file is
+  # already on the channel (.github/workflows/publish.yml).
+  build: 0
+
+package:
+  name: libsc
+  version: ${{ version }}
+
+source:
+  url: https://github.com/cburstedde/libsc/releases/download/v${{ version }}/libsc-${{ version }}.tar.gz
+  sha256: 96028b7e16917e90dd319e9f7bbb231280ff3e74ecfe2a5480b5ff94ae1428cd
+
+build:
+  number: ${{ build }}
+  skip: win
+  script:
+    # mpicc calls the compiler MPICH was built with (GCC's name on linux-64) unless told
+    # otherwise; the workspace compiler is clang.
+    - export MPICH_CC="${CC}"
+    - cmake -B build -G Ninja ${CMAKE_ARGS} -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=$PREFIX/bin/mpicc -DBUILD_SHARED_LIBS=ON -DSC_BUILD_SHARED_LIBS=ON -DSC_ENABLE_MPI=ON -DSC_BUILD_EXAMPLES=OFF -DSC_BUILD_TESTING=OFF
+    - cmake --build build
+    - cmake --install build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    # The glibc floor (the workspace's build variants, ../../pixi.toml).
+    - ${{ stdlib('c') }}
+    - cmake
+    - ninja
+  host:
+    - mpich 5.0.*
+    - zlib 1.3.*
+  run_exports:
+    # No ABI promise between releases.
+    - ${{ pin_subpackage('libsc', upper_bound='x.x.x') }}
+
+tests:
+  - package_contents:
+      include:
+        - sc.h
+        - sc_config.h
+      lib:
+        - sc
+  - script:
+      - grep -q 'define SC_ENABLE_MPI 1' $PREFIX/include/sc_config.h
+
+about:
+  homepage: https://www.p4est.org/
+  summary: The "sc" auxiliary library of p4est (MPI build)
+  license: LGPL-2.1-only
+  license_file: COPYING
+  repository: https://github.com/cburstedde/libsc
