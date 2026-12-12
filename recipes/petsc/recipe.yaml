@@ -24,7 +24,7 @@ context:
   # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
   # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
   # package even at the same build number.
-  petsc_rev: d61f73b6805a10b073fedb2561790b58d41a2e6d
+  petsc_rev: aff9fb915e9b554c9ab7c36be0d8fd3e741cbb00
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
   build: 1
