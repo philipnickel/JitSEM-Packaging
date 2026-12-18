@@ -35,6 +35,9 @@ build:
     # otherwise; the workspace compilers are clang. wrap.py preprocesses
     # mpi.h with mpicc_abi.
     - export MPICH_CC="${CC}" MPICH_CXX="${CXX}"
+    # Caliper takes only FindMPI's include path, not its MPI_ABI define. Without the define,
+    # mpi.h declares MPICH's own handles, and MPI calls into libmpi_abi crash.
+    - export CFLAGS="${CFLAGS} -DMPI_ABI" CXXFLAGS="${CXXFLAGS} -DMPI_ABI"
     # Portable, not native: this package is published (../../README.md, "Compiler
     # flags"). The flags are conda-forge's, as they arrive.
     - cmake -S . -B build -G Ninja ${CMAKE_ARGS}
@@ -114,9 +117,9 @@ tests:
         - cmake -S test-gotcha -B build-gotcha -G Ninja -DCMAKE_BUILD_TYPE=Release
             -DMPI_C_COMPILER=$PREFIX/bin/mpicc_abi
         - cmake --build build-gotcha
-        # The library must have no PLT, or the test does not test the patch.
+        # The library must call MPI without the PLT, or the test does not test the patch.
         - ${READELF:-readelf} -d build-gotcha/libno_plt_comm.so
-        - "! ${READELF:-readelf} -d build-gotcha/libno_plt_comm.so | grep -q JMPREL"
+        - test -z "$(${READELF:-readelf} -r build-gotcha/libno_plt_comm.so | grep 'JUMP_SLOT.*MPI_')"
         - ${READELF:-readelf} -r build-gotcha/libno_plt_comm.so | grep MPI_Allreduce
         - env CALI_CONFIG=mpi-report mpiexec -n 2 build-gotcha/gotcha_no_plt > gotcha-report.txt 2>&1
         - cat gotcha-report.txt

@@ -138,6 +138,12 @@ for f in $(grep -l "${BUILD_PREFIX}" -R "${PREFIX}/lib/petsc") "$PREFIX/lib/pkgc
   sedinplace s%${BUILD_PREFIX}%${PREFIX}%g $f
 done
 
+# PETSc's headers include mpi.h, which declares the standard ABI only with MPI_ABI defined. A
+# consumer that compiles with its own compiler and these flags then matches libmpi_abi.
+for f in "$PREFIX/lib/pkgconfig/PETSc.pc" "$PREFIX/lib/pkgconfig/petsc.pc"; do
+  sedinplace 's%^Cflags: %Cflags: -DMPI_ABI %' "$f"
+done
+
 echo "Removing example files"
 rm -fr $PREFIX/share/petsc/examples/src
 echo "Removing data files"

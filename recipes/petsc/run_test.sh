@@ -12,6 +12,7 @@ export FI_PROVIDER=tcp
 
 pkg-config --validate PETSc
 pkg-config --cflags PETSc | grep -v isystem
+pkg-config --cflags PETSc | grep -q -- -DMPI_ABI
 pkg-config --libs PETSc
 
 # show petscvariables, etc.

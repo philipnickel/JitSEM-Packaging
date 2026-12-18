@@ -52,6 +52,12 @@ supplies it. Never install a conda-forge package that links an implementation's 
 (conda-forge's mpi4py, hypre, HDF5, MUMPS ...) beside these: one process must not load both ABIs.
 Fortran MPI has no standard ABI in MPICH or Open MPI, so nothing here has Fortran MPI.
 
+Code that compiles against these packages must define `MPI_ABI`: MPICH's `mpi.h` declares the
+standard ABI only then, and without it the build succeeds but crashes in its first MPI call. Use
+`mpicc_abi`/`mpicxx_abi` (they call the compiler in `MPICH_CC`/`MPICH_CXX`), or CMake's
+`find_package(MPI)` with `-DMPI_CXX_COMPILER=mpicxx_abi` and the `MPI::MPI_CXX` target. `pkg-config
+--cflags PETSc` carries `-DMPI_ABI`.
+
 ## Publishing
 
 `.github/workflows/publish.yml` runs `pixi publish` on both platforms. It builds every package in
