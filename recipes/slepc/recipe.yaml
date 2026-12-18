@@ -1,10 +1,12 @@
 # SLEPc built against our PETSc (../petsc): conda-forge's recipe (slepc-feedstock
-# f8d6e6f, 3.25.2 build 0; its 3.26.1 changes only the version) cut to the variant jitsem uses: real numbers, MPICH, no CUDA. Built here
+# f8d6e6f, 3.25.2 build 0; its 3.26.1 changes only the version) cut to the variant jitsem uses: real numbers, the MPI
+# standard ABI (../mpi-abi), no CUDA, no Fortran bindings (PETSc has none, ../petsc). Built here
 # and not taken from conda-forge because the OCCA device package changes the layout of PETSc's
 # private Vec and Mat structs, which SLEPc's compiled code reads.
 #
-# What differs from the feedstock: the build string says `jitsem`, the host PETSc is ours
-# (`real_jitsem_*`, from ../petsc), and mpicc calls the workspace's compilers (build.sh).
+# What differs from the feedstock: the build string says `jitsem_mpiabi`, the host PETSc is ours
+# (`real_jitsem_mpiabi_*`, from ../petsc), and PETSc's mpicc_abi calls the workspace's compilers
+# (build.sh).
 context:
   version: "3.26.1"
   # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
@@ -14,7 +16,7 @@ context:
   sha256: d9b8bb27f6402e72e9d8f7ae9a1de241ff772b55d0bf265e8e10c61750f49cb9
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 0
+  build: 1
   version_xy: ${{ (version | split('.'))[:2] | join('.') }}
 
 package:
@@ -27,7 +29,7 @@ source:
 
 build:
   number: ${{ build }}
-  string: real_jitsem_g${{ petsc_rev[:7] }}_h${{ hash }}_${{ build }}
+  string: real_jitsem_mpiabi_g${{ petsc_rev[:7] }}_h${{ hash }}_${{ build }}
   skip: win
   script: build.sh
 
@@ -36,21 +38,25 @@ requirements:
     - ${{ compiler('c') }}
     - ${{ stdlib('c') }}
     - ${{ compiler('cxx') }}
-    - ${{ compiler('fortran') }}
     - make
     - python 3.12.*
     - gnuconfig
   host:
     - libblas 3.11.*
     - liblapack 3.11.*
+    # MPICH's mpi_abi.h. `mpi-abi` exports itself: at run time it chooses the MPI.
+    - mpi-abi * mpich_*
     - mpich 5.0.*
     # Ours (../petsc), by name: pixi.toml says where it comes from.
-    - petsc ${{ version_xy }}.* real_jitsem_*
-    - scalapack
+    - petsc ${{ version_xy }}.* real_jitsem_mpiabi_*
+  ignore_run_exports:
+    by_name:
+      # The MPI library comes from `mpi-abi`, not from the MPICH the package was compiled with.
+      - mpich
   run_exports:
     weak:
       - ${{ pin_subpackage('slepc', upper_bound='x.x') }}
-      - slepc * real_jitsem_g${{ petsc_rev[:7] }}_*
+      - slepc * real_jitsem_mpiabi_g${{ petsc_rev[:7] }}_*
 
 tests:
   - package_contents:
@@ -58,7 +64,6 @@ tests:
         - slepc
       include:
         - slepc.h
-        - slepc.mod
   - files:
       recipe:
         - run_test.sh
@@ -68,15 +73,14 @@ tests:
         - ${{ stdlib('c') }}
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
-        - ${{ compiler('fortran') }}
         - make
         - pkg-config
     script:
-      - export MPICH_CC=$CC MPICH_CXX=$CXX MPICH_FC=$FC
+      - export MPICH_CC=$CC MPICH_CXX=$CXX
       - bash run_test.sh
 
 about:
-  summary: "SLEPc built against the PETSc of github.com/philipnickel/petsc (real, MPICH)"
+  summary: "SLEPc built against the PETSc of github.com/philipnickel/petsc (real, MPI standard ABI)"
   license: BSD-2-Clause
   license_file: LICENSE.md
   homepage: http://slepc.upv.es/

@@ -1,0 +1,12 @@
+# mpi4py on the MPI standard ABI (libmpi_abi), one abi3 package (recipe.yaml).
+[package]
+name = "mpi4py"
+version = "4.1.2"
+publish = true
+
+[package.build]
+backend = { name = "pixi-build-rattler-build", version = "*" }
+
+# Built here (../mpi-abi); its run_exports make the package depend on `mpi-abi`.
+[package.host-dependencies]
+mpi-abi = { path = "../mpi-abi" }

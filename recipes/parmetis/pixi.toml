@@ -1,0 +1,12 @@
+# ParMETIS on the MPI standard ABI (libmpi_abi), PETSc's default mesh partitioner (recipe.yaml).
+[package]
+name = "parmetis"
+version = "4.0.3"
+publish = true
+
+[package.build]
+backend = { name = "pixi-build-rattler-build", version = "*" }
+
+# Built here (../mpi-abi); its run_exports make the package depend on `mpi-abi`.
+[package.host-dependencies]
+mpi-abi = { path = "../mpi-abi" }

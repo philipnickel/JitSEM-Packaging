@@ -10,3 +10,4 @@ backend = { name = "pixi-build-rattler-build", version = "*" }
 # The host's PETSc is ours (../petsc), not conda-forge's.
 [package.host-dependencies]
 petsc = { path = "../petsc" }
+mpi-abi = { path = "../mpi-abi" }

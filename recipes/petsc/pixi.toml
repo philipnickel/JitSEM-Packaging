@@ -7,7 +7,11 @@ publish = true
 [package.build]
 backend = { name = "pixi-build-rattler-build", version = "*" }
 
-# The OCCA and p4est PETSc is configured with are the ones built here (../occa, ../p4est).
+# The OCCA and the MPI packages PETSc is configured with are the ones built here (../occa, and on
+# the MPI standard ABI ../mpi-abi, ../hypre, ../parmetis, ../p4est).
 [package.host-dependencies]
 occa = { path = "../occa" }
+mpi-abi = { path = "../mpi-abi" }
+hypre = { path = "../hypre" }
+parmetis = { path = "../parmetis" }
 p4est = { path = "../p4est" }

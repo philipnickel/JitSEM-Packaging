@@ -5,11 +5,10 @@ export PETSC_DIR=$PREFIX
 export SLEPC_DIR=$SRC_DIR
 export SLEPC_ARCH=arch-conda-c-opt
 
-# PETSc's mpicc, mpicxx and mpifort call the compilers MPICH was built with unless told otherwise;
+# PETSc's mpicc_abi and mpicxx_abi call the compilers MPICH was built with unless told otherwise;
 # the workspace compiler is clang, as ../petsc/build.sh.
 export MPICH_CC="${CC}"
 export MPICH_CXX="${CXX}"
-export MPICH_FC="${FC}"
 
 python ./configure \
   --prefix=$PREFIX || (cat configure.log && exit 1)
@@ -36,8 +35,6 @@ done
 # resulting in major over-linking
 # further, SLEPC_LIB also pulls in the full PETSC_SNES_LIB, when it should be just petsc, slepc,
 # and SLEPC_LIB_BASIC is also incorrect
-# also note that we have to use -lscalapack, not ${SCALAPACK_LIB}
-# because slepc config explicitly forces an empty `SCALAPACK_LIB = `
 
 slepcvariables=$(ls installed-*/lib/slepc/conf/slepcvariables)
 echo "patching $slepcvariables"
@@ -46,7 +43,7 @@ test -f $slepcvariables
 cat >> $slepcvariables << 'EOF'
 # conda-forge overrides to avoid over-linking
 SLEPC_LIB_BASIC = -lslepc
-PETSC_SNES_LIB = ${CC_LINKER_SLFLAG}${SLEPC_LIB_DIR} -L${SLEPC_LIB_DIR} ${PETSC_LIB_BASIC} ${BLASLAPACK_LIB} -lscalapack
+PETSC_SNES_LIB = ${CC_LINKER_SLFLAG}${SLEPC_LIB_DIR} -L${SLEPC_LIB_DIR} ${PETSC_LIB_BASIC} ${BLASLAPACK_LIB}
 SLEPC_LIB = ${CC_LINKER_SLFLAG}${SLEPC_LIB_DIR} -L${SLEPC_LIB_DIR} ${SLEPC_LIB_BASIC} ${PETSC_LIB_BASIC}
 EOF
 

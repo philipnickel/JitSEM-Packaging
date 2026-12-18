@@ -11,7 +11,7 @@ context:
   version: 1.0.9
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 5
+  build: 6
 
 package:
   name: gslib
@@ -20,10 +20,15 @@ package:
 source:
   url: https://github.com/Nek5000/gslib/archive/refs/tags/v${{ version }}.tar.gz
   sha256: 572c78b1ca4ddda75ec85c6299ee0597459f4dbf5170b9faa6de4c435dcdc80b
+  patches:
+    # Ours: on the MPI standard ABI, the Fortran entry points convert communicators with
+    # MPI_Comm_fromint() (the ABI has no MPI_Fint or MPI_Comm_f2c()).
+    - mpi-abi-fortran-comm.patch
 
 build:
   number: ${{ build }}
-  # conda-forge's MPI variant convention: mpi_<impl>_h<hash>_<number>.
+  # conda-forge's MPI variant convention, mpi_<impl>_h<hash>_<number>, for the MPI standard ABI.
+  string: mpi_mpiabi_h${{ hash }}_${{ build }}
   script:
     # Plain Makefile. MPI=1 defines GSLIB_USE_MPI (written into
     # include/gslib/config.h); SHARED=1 adds -fPIC and, on macOS, an
@@ -33,11 +38,12 @@ build:
     - if [[ "${target_platform}" == linux-* ]]; then export LDFLAGS="${LDFLAGS} -Wl,-soname,libgs.so"; fi
     # Portable, not native: these packages are published (../../README.md, "Compiler
     # flags"). The native speed is the kernels OCCA compiles at run time.
-    # mpicc calls the compiler MPICH was built with (GCC's name on
-    # linux-64) unless told otherwise; the workspace compiler is clang.
+    # mpicc_abi (the MPI standard ABI, ../mpi-abi) calls the compiler MPICH was
+    # built with (GCC's name on linux-64) unless told otherwise; the workspace
+    # compiler is clang.
     - export MPICH_CC="${CC}"
-    - make CC=$PREFIX/bin/mpicc MPI=1 STATIC=0 SHARED=1 CFLAGS="${CFLAGS} -O3" LDFLAGS="${LDFLAGS}" lib
-    - make CC=$PREFIX/bin/mpicc MPI=1 STATIC=0 SHARED=1 CFLAGS="${CFLAGS} -O3" LDFLAGS="${LDFLAGS}" DESTDIR=$PREFIX install
+    - make CC=$PREFIX/bin/mpicc_abi MPI=1 STATIC=0 SHARED=1 CFLAGS="${CFLAGS} -O3" LDFLAGS="${LDFLAGS}" lib
+    - make CC=$PREFIX/bin/mpicc_abi MPI=1 STATIC=0 SHARED=1 CFLAGS="${CFLAGS} -O3" LDFLAGS="${LDFLAGS}" DESTDIR=$PREFIX install
 
 requirements:
   build:
@@ -46,7 +52,13 @@ requirements:
     - ${{ stdlib('c') }}
     - make
   host:
+    # MPICH's mpicc_abi and mpi_abi.h. `mpi-abi` exports itself: at run time it chooses the MPI.
+    - mpi-abi * mpich_*
     - mpich 5.0.*
+  ignore_run_exports:
+    by_name:
+      # The MPI library comes from `mpi-abi`, not from the MPICH the package was compiled with.
+      - mpich
   run_exports:
     # No ABI promise between releases.
     - ${{ pin_subpackage('gslib', upper_bound='x.x.x') }}
@@ -66,4 +78,4 @@ about:
   homepage: https://github.com/Nek5000/gslib
   license: BSD-3-Clause
   license_file: LICENSE
-  summary: Nek5000 gather-scatter and findpts library (MPI build)
+  summary: Nek5000 gather-scatter and findpts library (MPI standard ABI build)

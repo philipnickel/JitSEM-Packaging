@@ -8,5 +8,7 @@ publish = true
 backend = { name = "pixi-build-rattler-build", version = "*" }
 
 # The host's PETSc is ours (../petsc), not conda-forge's: its headers declare PETSC_DEVICE_OCCA.
+# Its MPI is the standard ABI (../mpi-abi).
 [package.host-dependencies]
 petsc = { path = "../petsc" }
+mpi-abi = { path = "../mpi-abi" }
