@@ -10,4 +10,3 @@ backend = { name = "pixi-build-rattler-build", version = "*" }
 # The libsc p4est is built on is the one built here (../libsc).
 [package.host-dependencies]
 libsc = { path = "../libsc" }
-mpi-abi = { path = "../mpi-abi" }

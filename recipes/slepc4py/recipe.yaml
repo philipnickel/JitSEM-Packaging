@@ -1,6 +1,6 @@
 # slepc4py against our petsc4py and SLEPc (../petsc4py, ../slepc): conda-forge's
 # recipe (slepc4py-feedstock 8f0c9e2, 3.25.2 build 0; 3.26.1 changes the version and tests) cut to the variant jitsem uses: real
-# numbers, the MPI standard ABI (../mpi-abi), host device, one abi3 package for Python 3.11 and
+# numbers, MPICH 3.4 (MPI 3.1), host device, one abi3 package for Python 3.11 and
 # newer, as ../petsc4py.
 context:
   name: slepc4py
@@ -8,8 +8,8 @@ context:
   # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
   # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
   # package even at the same build number.
-  petsc_rev: aa7bd31760cdc260178a6b85aac56e29aac34e4b
-  build: 1
+  petsc_rev: 130f3fa6ecf459657d36e9c7900386f226701bf1
+  build: 2
   version_xy: ${{ (version | split('.'))[:2] | join('.') }}
   python_min: "3.11"
 
@@ -23,13 +23,13 @@ source:
 
 build:
   number: ${{ build }}
-  string: jitsem_mpiabi_g${{ petsc_rev[:7] }}_h${{ hash }}_${{ build }}
+  string: jitsem_g${{ petsc_rev[:7] }}_h${{ hash }}_${{ build }}
   skip: win
   python:
     version_independent: true
   script:
     content:
-      # SLEPc compiles the extension with PETSc's mpicc_abi, which otherwise calls the compiler MPICH
+      # SLEPc compiles the extension with PETSc's mpicc, which otherwise calls the compiler MPICH
       # was built with (GCC's name on linux-64). Here, not in `env`: MPICH's activation sets it.
       - export MPICH_CC="$CC"
       - ${{ PYTHON }} conf/cythonize.py
@@ -50,24 +50,21 @@ requirements:
     - pip
     - setuptools
     - numpy >=2
-    # MPICH's mpi_abi.h. `mpi-abi` exports itself: at run time it chooses the MPI.
-    - mpi-abi * mpich_*
-    - mpich 5.0.*
+    # MPICH 3.4 (MPI 3.1, the MPICH ABI libmpi.so.12): what Cray MPICH 8.1 and Intel MPI also run.
+    - mpich 3.4.3.*
     # Ours (../slepc, ../petsc4py), by name: pixi.toml says where they come from.
-    - slepc ${{ version_xy }}.* real_jitsem_mpiabi_*
-    - petsc4py ${{ version_xy }}.* jitsem_mpiabi_*
+    - slepc ${{ version_xy }}.* real_jitsem_*
+    - petsc4py ${{ version_xy }}.* jitsem_*
   run:
     - python >=${{ python_min }}
-    - petsc4py ${{ version_xy }}.* jitsem_mpiabi_*
+    - petsc4py ${{ version_xy }}.* jitsem_*
   run_constraints:
-    - mpi4py >=4.1 mpi_mpiabi_*
+    - mpi4py >=4.1 mpi_mpich_*
   ignore_run_exports:
     by_name:
       # abi3: python-abi3's python_abi pin for python_min would make the package uninstallable
       # with any other Python.
       - python_abi
-      # The MPI library comes from `mpi-abi`, not from the MPICH the package was compiled with.
-      - mpich
 
 tests:
   - python:

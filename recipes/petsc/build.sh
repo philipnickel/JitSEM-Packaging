@@ -1,6 +1,6 @@
 #!/bin/bash
 # conda-forge's build.sh (petsc-feedstock 6750f0a) for the real, non-CUDA variant, with
-# conda-forge's flags (portable), on the MPI standard ABI without Fortran. See recipe.yaml.
+# conda-forge's flags (portable), on MPICH 3.4 without Fortran. See recipe.yaml.
 set -ex
 
 # Get an updated config.sub and config.guess
@@ -9,7 +9,7 @@ cp $BUILD_PREFIX/share/gnuconfig/config.* .
 export PETSC_DIR=$SRC_DIR
 export PETSC_ARCH=arch-conda-c-opt
 
-# mpicc_abi and mpicxx_abi call the compilers MPICH was built with (GCC's
+# MPICH's mpicc and mpicxx call the compilers MPICH was built with (GCC's
 # names on linux-64) unless told otherwise; the workspace compiler is clang.
 export MPICH_CC="${CC}"
 export MPICH_CXX="${CXX}"
@@ -32,8 +32,8 @@ python ./configure \
   AR="${AR:-ar}" \
   CPP="$CPP" \
   RANLIB="$RANLIB" \
-  CC="mpicc_abi" \
-  CXX="mpicxx_abi" \
+  CC="mpicc" \
+  CXX="mpicxx" \
   --with-fc=0 \
   CPPFLAGS="$CPPFLAGS" \
   LDFLAGS="$LDFLAGS" \
@@ -136,12 +136,6 @@ for f in $(grep -l "${BUILD_PREFIX}" -R "${PREFIX}/lib/petsc") "$PREFIX/lib/pkgc
   echo "Fixing ${BUILD_PREFIX} in $f"
   grep "${BUILD_PREFIX}" "$f" || true
   sedinplace s%${BUILD_PREFIX}%${PREFIX}%g $f
-done
-
-# PETSc's headers include mpi.h, which declares the standard ABI only with MPI_ABI defined. A
-# consumer that compiles with its own compiler and these flags then matches libmpi_abi.
-for f in "$PREFIX/lib/pkgconfig/PETSc.pc" "$PREFIX/lib/pkgconfig/petsc.pc"; do
-  sedinplace 's%^Cflags: %Cflags: -DMPI_ABI %' "$f"
 done
 
 echo "Removing example files"

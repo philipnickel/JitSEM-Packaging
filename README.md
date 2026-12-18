@@ -4,16 +4,15 @@ What [JitSEM](https://github.com/philipnickel/JitSEM) stands on: other people's 
 and published to the conda channel **https://prefix.dev/philipnickel/jitsem-stack** for linux-64
 and osx-arm64. JitSEM lists the channel and installs these packages; it builds none of them.
 
-Every package that uses MPI is compiled once against the **MPI-5 standard ABI** (`libmpi_abi.so.1`,
-MPICH's `mpicc_abi`) and runs with whichever MPI the environment holds (below, "Choosing the MPI").
+Every package that uses MPI is compiled against **MPICH 3.4.3** (MPI 3.1, `libmpi.so.12`), so it
+runs on any MPICH-ABI library: Cray MPICH 8.1 on LUMI, Intel MPI, newer MPICH (below, "MPI").
 
 | Recipe | Package | Source | What |
 |---|---|---|---|
-| `mpi-abi/` | `mpi-abi` 1.0 | none | Selects the MPI behind the standard ABI: builds `mpich`, `impi`, `external` |
-| `mpi4py/` | `mpi4py` 4.1.2 | PyPI sdist | mpi4py on the standard ABI, one abi3 package for Python 3.11 and newer |
-| `hypre/` | `hypre` 3.2.1 | tag `v3.2.1` + 1 patch | hypre on the standard ABI, for PETSc's PCHYPRE and MFEM |
-| `parmetis/` | `parmetis` 4.0.3 | release tarball + 3 patches | ParMETIS on the standard ABI, PETSc's default DMPlex partitioner |
-| `gslib/` | `gslib` 1.0.9 | release tarball + 1 patch | Nek5000's gather-scatter and findpts library, for MFEM's `FindPointsGSLIB` |
+| `mpi4py/` | `mpi4py` 4.1.2 | PyPI sdist | mpi4py on MPICH 3.4, one abi3 package for Python 3.11 and newer |
+| `hypre/` | `hypre` 3.2.1 | tag `v3.2.1` | hypre on MPICH 3.4, for PETSc's PCHYPRE and MFEM |
+| `parmetis/` | `parmetis` 4.0.3 | release tarball + 2 patches | ParMETIS on MPICH 3.4, PETSc's default DMPlex partitioner |
+| `gslib/` | `gslib` 1.0.9 | release tarball | Nek5000's gather-scatter and findpts library, for MFEM's `FindPointsGSLIB` |
 | `caliper/` | `caliper` 2.15.0 | release tarball + 2 patches | LLNL Caliper, behind MFEM's `MFEM_PERF_*` regions |
 | `libceed/` | `libceed` 1.1.2 | git commit | libCEED's processor backends, for MFEM's `ceed-cpu` device |
 | `occa/` | `occa` 2.0.0 | git commit + 2 patches | The kernel language and JIT runtime of jitsem's kernels |
@@ -25,38 +24,25 @@ MPICH's `mpicc_abi`) and runs with whichever MPI the environment holds (below, "
 | `slepc/` | `slepc` 3.26.1 | release tarball | SLEPc on our PETSc |
 | `slepc4py/` | `slepc4py` 3.26.1 | PyPI sdist | One abi3 package for Python 3.11 and newer |
 
-PETSc, petsc4py, SLEPc and slepc4py carry `jitsem_mpiabi` and the fork commit in their build strings
-(`real_jitsem_mpiabi_g<commit>_h…_N`, `jitsem_mpiabi_g<commit>_h…_N`); the other MPI packages carry
-`mpi_mpiabi`. PETSc and SLEPc export their own commit's build, so whatever is built against them runs only with that build.
+PETSc, petsc4py, SLEPc and slepc4py carry `jitsem` and the fork commit in their build strings
+(`real_jitsem_g<commit>_h…_N`, `jitsem_g<commit>_h…_N`); the other MPI packages carry
+`mpi_mpich`. PETSc and SLEPc export their own commit's build, so whatever is built against them runs only with that build.
 SLEPc is built here, not taken from conda-forge, because the OCCA device changes the layout of
 PETSc's private Vec and Mat structs.
 
-## Choosing the MPI
+## MPI
 
-The packages link `libmpi_abi.so.1` only and depend on `mpi-abi`, whose build says which library
-provides it:
+The MPI packages are built against conda-forge's `mpich` 3.4.3, which stays in every environment
+(laptops, the cloud, CI). MPICH 3.4 implements MPI 3.1, so nothing here calls an MPI-4 function
+(`MPI_Isend_c`, `MPIX_*` ...) that Cray MPICH 8.1 (LUMI's default, MPICH 3.4) lacks; the PETSc
+recipe's test checks that. PETSc requires `mpich` 3.4 at run time too: `petscsys.h` refuses to
+compile against a newer MPICH's `mpi.h`. On a cluster the module's own `libmpi.so.12` is loaded in
+its place with `LD_PRELOAD` (JitSEM's pixi activation does it when a cluster MPI module is loaded). `LD_PRELOAD`,
+not `LD_LIBRARY_PATH`: conda-forge's linker writes `RPATH`, which wins over `LD_LIBRARY_PATH`.
 
-| `mpi-abi` build | Brings | Use |
-|---|---|---|
-| `mpich` (default) | conda-forge's `mpich` 5.0 | laptops, the cloud, CI |
-| `impi` | conda-forge's `impi_rt` 2021.17 or newer (linux-64) | Intel MPI without a module |
-| `external` | nothing | a cluster's MPI from `module load` (Intel MPI 2021.17+, MPICH 5, Open MPI 6) |
-
-```toml
-mpi-abi = { version = "*", build = "external*" }
-```
-
-conda-forge's linker writes `RPATH`, which wins over `LD_LIBRARY_PATH`: an environment that holds a
-`libmpi_abi` always uses that one. So `external` holds none, and the module's `LD_LIBRARY_PATH`
-supplies it. Never install a conda-forge package that links an implementation's own `libmpi`
-(conda-forge's mpi4py, hypre, HDF5, MUMPS ...) beside these: one process must not load both ABIs.
-Fortran MPI has no standard ABI in MPICH or Open MPI, so nothing here has Fortran MPI.
-
-Code that compiles against these packages must define `MPI_ABI`: MPICH's `mpi.h` declares the
-standard ABI only then, and without it the build succeeds but crashes in its first MPI call. Use
-`mpicc_abi`/`mpicxx_abi` (they call the compiler in `MPICH_CC`/`MPICH_CXX`), or CMake's
-`find_package(MPI)` with `-DMPI_CXX_COMPILER=mpicxx_abi` and the `MPI::MPI_CXX` target. `pkg-config
---cflags PETSc` carries `-DMPI_ABI`.
+conda-forge's MPI packages (its mpi4py, hypre, HDF5, MUMPS ...) require MPICH 4 or newer, which
+PETSc's pin excludes; the ones jitsem needs are built here.
+No Fortran MPI.
 
 ## Publishing
 

@@ -1,15 +1,11 @@
-# hypre on the MPI-5 standard ABI: conda-forge's recipe (hypre-feedstock, 3.2.1 build 0) built
-# with MPICH's mpicc_abi, so it links libmpi_abi.so.1 only and runs with whichever MPI `mpi-abi`
-# puts in the environment (../mpi-abi). conda-forge's hypre links libmpi.so.12.
-#
-# The patch makes hypre_MPI_Comm_f2c() convert with MPI_Comm_fromint(): the standard ABI has no
-# MPI_Comm_f2c(), and without it hypre casts the integer to a handle. Only hypre's Fortran
-# interface calls it.
+# hypre on MPICH 3.4: conda-forge's recipe (hypre-feedstock, 3.2.1 build 0) built against MPICH
+# 3.4.3, so it calls nothing past MPI 3.1 and runs on any MPICH-ABI library (libmpi.so.12): Cray
+# MPICH 8.1, Intel MPI, newer MPICH. conda-forge's hypre is built against MPICH 4 or newer.
 context:
   version: 3.2.1
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 1
+  build: 2
 
 package:
   name: hypre
@@ -18,26 +14,24 @@ package:
 source:
   git: https://github.com/hypre-space/hypre.git
   tag: v${{ version }}
-  patches:
-    - mpi-abi-comm-f2c.patch
 
 build:
   number: ${{ build }}
-  # conda-forge's MPI variant convention, mpi_<impl>_h<hash>_<number>, for the MPI standard ABI.
-  string: mpi_mpiabi_h${{ hash }}_${{ build }}
+  # conda-forge's MPI variant convention, mpi_<impl>_h<hash>_<number>.
+  string: mpi_mpich_h${{ hash }}_${{ build }}
   skip: win
   script:
-    # mpicc_abi calls the compilers MPICH was built with unless told otherwise.
+    # mpicc calls the compilers MPICH was built with unless told otherwise.
     - export MPICH_CC="${CC}" MPICH_CXX="${CXX}"
     # Explicitly link BLAS and LAPACK, as conda-forge's build.sh.
     - export LDFLAGS="-L$PREFIX/lib -llapack -lblas $LDFLAGS"
     - >-
       cmake -S src -B build -G Ninja ${CMAKE_ARGS}
       -DCMAKE_BUILD_TYPE=Release
-      -DCMAKE_C_COMPILER=$PREFIX/bin/mpicc_abi
-      -DCMAKE_CXX_COMPILER=$PREFIX/bin/mpicxx_abi
-      -DMPI_C_COMPILER=$PREFIX/bin/mpicc_abi
-      -DMPI_CXX_COMPILER=$PREFIX/bin/mpicxx_abi
+      -DCMAKE_C_COMPILER=$PREFIX/bin/mpicc
+      -DCMAKE_CXX_COMPILER=$PREFIX/bin/mpicxx
+      -DMPI_C_COMPILER=$PREFIX/bin/mpicc
+      -DMPI_CXX_COMPILER=$PREFIX/bin/mpicxx
       -DBUILD_SHARED_LIBS=ON
       -DHYPRE_ENABLE_SHARED=ON
       -DHYPRE_ENABLE_MPI=ON
@@ -58,15 +52,10 @@ requirements:
   host:
     - libblas
     - liblapack
-    # MPICH's mpicc_abi and mpi_abi.h. `mpi-abi` exports itself: at run time it chooses the MPI.
-    - mpi-abi * mpich_*
-    - mpich 5.0.*
-  ignore_run_exports:
-    by_name:
-      # The MPI library comes from `mpi-abi`, not from the MPICH the package was compiled with.
-      - mpich
+    # MPICH 3.4 (MPI 3.1, the MPICH ABI libmpi.so.12): what Cray MPICH 8.1 and Intel MPI also run.
+    - mpich 3.4.3.*
   run_exports:
-    - ${{ pin_subpackage("hypre", upper_bound="x.x", build="mpi_mpiabi_*") }}
+    - ${{ pin_subpackage("hypre", upper_bound="x.x", build="mpi_mpich_*") }}
 
 tests:
   - package_contents:
@@ -75,13 +64,12 @@ tests:
       include:
         - HYPRE.h
   - script:
-      # The standard ABI's library, not an implementation's own.
+      # The MPICH ABI's library.
       - if: linux
         then:
-          - ${READELF:-readelf} -d $PREFIX/lib/libHYPRE.so | grep -q 'libmpi_abi.so.1'
-          - "! ${READELF:-readelf} -d $PREFIX/lib/libHYPRE.so | grep -q 'libmpi.so'"
+          - ${READELF:-readelf} -d $PREFIX/lib/libHYPRE.so | grep -q 'libmpi.so.12'
         else:
-          - otool -L $PREFIX/lib/libHYPRE.dylib | grep -q 'libmpi_abi'
+          - otool -L $PREFIX/lib/libHYPRE.dylib | grep -q 'libmpi.12'
     requirements:
       run:
         - if: linux
@@ -93,6 +81,6 @@ about:
     - COPYRIGHT
     - LICENSE-APACHE
     - LICENSE-MIT
-  summary: hypre (high performance preconditioners) on the MPI standard ABI
+  summary: hypre (high performance preconditioners) on MPICH 3.4 (MPICH ABI)
   homepage: https://www.llnl.gov/casc/hypre/
   repository: https://github.com/hypre-space/hypre

@@ -91,8 +91,8 @@ jobs:
       # The OIDC token prefix.dev exchanges for an upload credential.
       id-token: write
     steps:
-      # One folder per platform: a package whose build string has no hash (mpi-abi) has the same
-      # file name on both, and a merged folder would keep only one of them.
+      # One folder per platform: a package whose build string has no hash has the same file name
+      # on both, and a merged folder would keep only one of them.
       - uses: actions/download-artifact@v4
         with:
           pattern: packages-*

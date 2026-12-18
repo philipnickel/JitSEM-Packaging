@@ -1,13 +1,12 @@
-# mpi4py on the MPI-5 standard ABI: built with MPICH's mpicc_abi, it links libmpi_abi.so.1 only
-# and runs with whichever MPI `mpi-abi` puts in the environment (../mpi-abi). conda-forge's mpi4py
-# links one implementation's own library (libmpi.so.12), which must never load beside libmpi_abi.
+# mpi4py on MPICH 3.4: built against MPICH 3.4.3, it runs on any MPICH-ABI library (libmpi.so.12),
+# as the rest of the stack. conda-forge's mpi4py is built against MPICH 4 or newer.
 # One abi3 package for Python 3.11 and newer, as ../petsc4py.
 context:
   version: 4.1.2
   python_min: "3.11"
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 0
+  build: 1
 
 package:
   name: mpi4py
@@ -19,19 +18,18 @@ source:
 
 build:
   number: ${{ build }}
-  string: mpi_mpiabi_h${{ hash }}_${{ build }}
+  string: mpi_mpich_h${{ hash }}_${{ build }}
   skip: win
   python:
     version_independent: true
   script:
     content:
-      # mpicc_abi calls the compiler MPICH was built with unless told otherwise. Here, not in
+      # mpicc calls the compiler MPICH was built with unless told otherwise. Here, not in
       # `env`: MPICH's activation sets it.
       - export MPICH_CC="$CC"
       - ${{ PYTHON }} -m pip -v install --no-deps --no-build-isolation .
     env:
-      MPI4PY_BUILD_MPICC: mpicc_abi
-      MPI4PY_BUILD_MPIABI: "1"
+      MPI4PY_BUILD_MPICC: mpicc
       MPI4PY_BUILD_PYSABI: ${{ python_min }}
 
 requirements:
@@ -44,9 +42,8 @@ requirements:
     - cython >=3
     - pip
     - setuptools >=77
-    # MPICH's mpicc_abi and mpi_abi.h. `mpi-abi` exports itself: at run time it chooses the MPI.
-    - mpi-abi * mpich_*
-    - mpich 5.0.*
+    # MPICH 3.4 (MPI 3.1, the MPICH ABI libmpi.so.12): what Cray MPICH 8.1 and Intel MPI also run.
+    - mpich 3.4.3.*
   run:
     - python >=${{ python_min }}
   ignore_run_exports:
@@ -54,8 +51,6 @@ requirements:
       # abi3: python-abi3's python_abi pin for python_min would make the package uninstallable
       # with any other Python.
       - python_abi
-      # The MPI library comes from `mpi-abi`, not from the MPICH the package was compiled with.
-      - mpich
 
 tests:
   - python:
@@ -70,12 +65,12 @@ tests:
       run:
         - python 3.13.*
     script:
-      # Linked against the standard ABI only.
-      - python -c "import mpi4py.MPI as M; assert M.Get_abi_version() == (1, 0), M.Get_abi_version()"
+      # Compiled against MPICH 3.4.3 (MPI 3.1); it runs here on the newest MPICH the solver allows.
+      - python -c "import mpi4py.MPI as M; assert (M.VERSION, M.SUBVERSION) == (3, 1), (M.VERSION, M.SUBVERSION)"
       - mpiexec -n 2 python -c "from mpi4py import MPI; c = MPI.COMM_WORLD; assert c.allreduce(1) == 2"
 
 about:
-  summary: mpi4py on the MPI standard ABI (libmpi_abi)
+  summary: mpi4py on MPICH 3.4 (MPICH ABI)
   license: BSD-3-Clause
   license_file: LICENSE.rst
   homepage: https://mpi4py.github.io/

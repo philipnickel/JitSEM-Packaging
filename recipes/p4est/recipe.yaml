@@ -6,7 +6,7 @@ context:
   version: 2.8.7
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 2
+  build: 3
 
 package:
   name: p4est
@@ -18,14 +18,14 @@ source:
 
 build:
   number: ${{ build }}
-  # conda-forge's MPI variant convention, mpi_<impl>_h<hash>_<number>, for the MPI standard ABI.
-  string: mpi_mpiabi_h${{ hash }}_${{ build }}
+  # conda-forge's MPI variant convention, mpi_<impl>_h<hash>_<number>.
+  string: mpi_mpich_h${{ hash }}_${{ build }}
   skip: win
   script:
-    # mpicc_abi (the MPI standard ABI, ../mpi-abi) calls the compiler MPICH was built with (GCC's
+    # MPICH's mpicc calls the compiler MPICH was built with (GCC's
     # name on linux-64) unless told otherwise; the workspace compiler is clang.
     - export MPICH_CC="${CC}"
-    - cmake -B build -G Ninja ${CMAKE_ARGS} -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=$PREFIX/bin/mpicc_abi -DMPI_C_COMPILER=$PREFIX/bin/mpicc_abi -DBUILD_SHARED_LIBS=ON -DP4EST_USE_SYSTEM_SC=ON -DP4EST_BUILD_EXAMPLES=OFF -DP4EST_BUILD_TESTING=OFF
+    - cmake -B build -G Ninja ${CMAKE_ARGS} -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=$PREFIX/bin/mpicc -DMPI_C_COMPILER=$PREFIX/bin/mpicc -DBUILD_SHARED_LIBS=ON -DP4EST_USE_SYSTEM_SC=ON -DP4EST_BUILD_EXAMPLES=OFF -DP4EST_BUILD_TESTING=OFF
     - cmake --build build
     - cmake --install build
 
@@ -37,19 +37,14 @@ requirements:
     - cmake
     - ninja
   host:
-    # MPICH's mpicc_abi and mpi_abi.h. `mpi-abi` exports itself: at run time it chooses the MPI.
-    - mpi-abi * mpich_*
-    - mpich 5.0.*
+    # MPICH 3.4 (MPI 3.1, the MPICH ABI libmpi.so.12): what Cray MPICH 8.1 and Intel MPI also run.
+    - mpich 3.4.3.*
     - zlib 1.3.*
     # Ours (../libsc), by name: pixi.toml says where it comes from.
-    - libsc ${{ version }}.* mpi_mpiabi_*
-  ignore_run_exports:
-    by_name:
-      # The MPI library comes from `mpi-abi`, not from the MPICH the package was compiled with.
-      - mpich
+    - libsc ${{ version }}.* mpi_mpich_*
   run_exports:
     # No ABI promise between releases.
-    - ${{ pin_subpackage('p4est', upper_bound='x.x.x', build='mpi_mpiabi_*') }}
+    - ${{ pin_subpackage('p4est', upper_bound='x.x.x', build='mpi_mpich_*') }}
 
 tests:
   - package_contents:

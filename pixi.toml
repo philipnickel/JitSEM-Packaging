@@ -14,8 +14,6 @@ requires-pixi = ">=0.86.0"
 # native one (-march=native) is built by whoever measures, from this recipe (README.md).
 [workspace.build-variants]
 arch = ["generic"]
-# The providers of the MPI standard ABI, one `mpi-abi` build each (recipes/mpi-abi).
-mpi_abi_impl = ["mpich", "impi", "external"]
 
 # What mfem's recipe takes from this workspace by name.
 [workspace.dependencies]
@@ -23,7 +21,6 @@ gslib = { path = "recipes/gslib" }
 caliper = { path = "recipes/caliper" }
 libceed = { path = "recipes/libceed" }
 hypre = { path = "recipes/hypre" }
-mpi-abi = { path = "recipes/mpi-abi" }
 
 # One compiler family on every platform (JitSEM decision 2026-11-27): the packages are linked into
 # each other and into jitsem, so they share it.

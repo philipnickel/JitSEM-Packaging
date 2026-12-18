@@ -1,12 +1,11 @@
-# ParMETIS on the MPI-5 standard ABI: conda-forge's recipe (parmetis-feedstock, 4.0.3 build 1010,
-# with its two patches) built with MPICH's mpicc_abi, so it links libmpi_abi.so.1 only and runs
-# with whichever MPI `mpi-abi` puts in the environment (../mpi-abi). PETSc (../petsc) uses it as
-# DMPlex's default partitioner; conda-forge's ParMETIS links libmpi.so.12.
+# ParMETIS on MPICH 3.4: conda-forge's recipe (parmetis-feedstock, 4.0.3 build 1010, with its two
+# patches) built against MPICH 3.4.3, so it runs on any MPICH-ABI library (libmpi.so.12). PETSc
+# (../petsc) uses it as DMPlex's default partitioner; conda-forge's is built against MPICH 4 or newer.
 context:
   version: 4.0.3
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 1
+  build: 2
 
 package:
   name: parmetis
@@ -18,18 +17,16 @@ source:
   patches:
     - pkg-parmetis-82409d68aa1d6cbc70740d0f35024aae17f7d5cb.patch
     - pkg-parmetis-1c1a9fd0f408dc4d42c57f5c3ee6ace411eb222b.patch
-    # Ours: the Fortran entry points convert communicators with MPI_Comm_fromint().
-    - mpi-abi-fortran-comm.patch
 
 build:
   number: ${{ build }}
-  # conda-forge's MPI variant convention, mpi_<impl>_h<hash>_<number>, for the MPI standard ABI.
-  string: mpi_mpiabi_h${{ hash }}_${{ build }}
+  # conda-forge's MPI variant convention, mpi_<impl>_h<hash>_<number>.
+  string: mpi_mpich_h${{ hash }}_${{ build }}
   skip: win
   script:
-    # mpicc_abi calls the compilers MPICH was built with unless told otherwise.
+    # mpicc calls the compilers MPICH was built with unless told otherwise.
     - export MPICH_CC="${CC}" MPICH_CXX="${CXX}"
-    - export CC=$PREFIX/bin/mpicc_abi CXX=$PREFIX/bin/mpicxx_abi
+    - export CC=$PREFIX/bin/mpicc CXX=$PREFIX/bin/mpicxx
     - >-
       cmake -B build ${CMAKE_ARGS}
       -DGKLIB_PATH=$SRC_DIR/metis/GKlib
@@ -48,15 +45,10 @@ requirements:
     - ${{ stdlib("c") }}
     - ${{ compiler("cxx") }}
   host:
-    # MPICH's mpicc_abi and mpi_abi.h. `mpi-abi` exports itself: at run time it chooses the MPI.
-    - mpi-abi * mpich_*
-    - mpich 5.0.*
-  ignore_run_exports:
-    by_name:
-      # The MPI library comes from `mpi-abi`, not from the MPICH the package was compiled with.
-      - mpich
+    # MPICH 3.4 (MPI 3.1, the MPICH ABI libmpi.so.12): what Cray MPICH 8.1 and Intel MPI also run.
+    - mpich 3.4.3.*
   run_exports:
-    - ${{ pin_subpackage("parmetis", upper_bound="x.x", build="mpi_mpiabi_*") }}
+    - ${{ pin_subpackage("parmetis", upper_bound="x.x", build="mpi_mpich_*") }}
 
 tests:
   - package_contents:
@@ -68,6 +60,6 @@ tests:
 about:
   license: LicenseRef-ParMETIS
   license_file: LICENSE.txt
-  summary: ParMETIS (parallel graph partitioning) on the MPI standard ABI
+  summary: ParMETIS (parallel graph partitioning) on MPICH 3.4 (MPICH ABI)
   homepage: https://karypis.github.io/glaros/software/metis/overview.html
   repository: https://github.com/KarypisLab/ParMETIS
