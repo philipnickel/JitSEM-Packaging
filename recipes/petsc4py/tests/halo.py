@@ -28,5 +28,5 @@ assert comm.tompi4py().allreduce(ok, op=MPI.LAND)
 if sys.platform == "linux":
     with open("/proc/self/maps") as maps:
         libs = sorted({line.split()[-1] for line in maps if "/libmpi" in line})
-    assert len(libs) == 1 and libs[0].endswith("libmpi.so.12"), f"MPI libraries loaded: {libs}"
+    assert len(libs) == 1 and "/libmpi.so.12" in libs[0], f"MPI libraries loaded: {libs}"
 PETSc.Sys.Print(f"halo and SF on {size} ranks: {MPI.Get_library_version().splitlines()[0]}")
