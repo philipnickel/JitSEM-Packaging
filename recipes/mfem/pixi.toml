@@ -25,7 +25,6 @@ gslib = { workspace = true }
 caliper = { workspace = true }
 libceed = { workspace = true }
 hypre = { workspace = true }
-mpich = "3.4.3.*"
 
 # gslib, caliper and libceed are not named as run dependencies: their recipes declare
 # run_exports, so the built package depends on the builds it was linked against. Naming them
