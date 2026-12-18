@@ -91,15 +91,16 @@ jobs:
       # The OIDC token prefix.dev exchanges for an upload credential.
       id-token: write
     steps:
+      # One folder per platform: a package whose build string has no hash (mpi-abi) has the same
+      # file name on both, and a merged folder would keep only one of them.
       - uses: actions/download-artifact@v4
         with:
           pattern: packages-*
           path: output
-          merge-multiple: true
 
       - name: Anything to upload
         id: files
-        run: echo "any=$(ls output/*.conda >/dev/null 2>&1 && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        run: echo "any=$(ls output/*/*.conda >/dev/null 2>&1 && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - uses: prefix-dev/setup-pixi@v0.11.3
         if: steps.files.outputs.any == 'true'
@@ -112,4 +113,4 @@ jobs:
       # What the channel already holds is skipped: an unchanged package keeps its file name.
       - name: Upload what the channel lacks
         if: steps.files.outputs.any == 'true'
-        run: pixi upload prefix --channel philipnickel/jitsem-stack --skip-existing output/*.conda
+        run: pixi upload prefix --channel philipnickel/jitsem-stack --skip-existing output/*/*.conda
