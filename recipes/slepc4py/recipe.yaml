@@ -8,7 +8,7 @@ context:
   # renovate: the head of the fork's branch jitsem (renovate.json), the same in petsc, petsc4py,
   # slepc and slepc4py. Its first 7 characters are in the build string, so a new commit is a new
   # package even at the same build number.
-  petsc_rev: 130f3fa6ecf459657d36e9c7900386f226701bf1
+  petsc_rev: 07b757b7bbf6a774f84ffe02babf3e946a255d19
   build: 2
   version_xy: ${{ (version | split('.'))[:2] | join('.') }}
   python_min: "3.11"
