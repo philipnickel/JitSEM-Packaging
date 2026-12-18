@@ -30,7 +30,7 @@ context:
   version: 4.10.0
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 8
+  build: 9
 
 package:
   name: mfem

@@ -7,7 +7,7 @@ context:
   version: 2.15.0
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 6
+  build: 7
 
 package:
   name: caliper
@@ -79,7 +79,7 @@ requirements:
   run_exports:
     # Caliper's C/C++ API is stable within a minor release; downstream
     # packages also need the same MPI variant.
-    - ${{ pin_subpackage('caliper', upper_bound='x.x') }}
+    - ${{ pin_subpackage('caliper', upper_bound='x.x', build='mpi_mpiabi_*') }}
 
 tests:
   - package_contents:

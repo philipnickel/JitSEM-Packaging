@@ -11,7 +11,7 @@ context:
   version: 1.0.9
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 6
+  build: 7
 
 package:
   name: gslib
@@ -61,7 +61,7 @@ requirements:
       - mpich
   run_exports:
     # No ABI promise between releases.
-    - ${{ pin_subpackage('gslib', upper_bound='x.x.x') }}
+    - ${{ pin_subpackage('gslib', upper_bound='x.x.x', build='mpi_mpiabi_*') }}
 
 tests:
   - package_contents:

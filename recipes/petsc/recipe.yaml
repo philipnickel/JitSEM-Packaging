@@ -31,7 +31,7 @@ context:
   petsc_rev: aa7bd31760cdc260178a6b85aac56e29aac34e4b
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 2
+  build: 3
 
 package:
   name: petsc
