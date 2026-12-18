@@ -7,7 +7,7 @@ context:
   version: 2.15.0
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 7
+  build: 8
 
 package:
   name: caliper
@@ -27,25 +27,22 @@ source:
 
 build:
   number: ${{ build }}
-  # conda-forge's MPI variant convention, mpi_<impl>_h<hash>_<number>, for the MPI standard ABI.
-  string: mpi_mpiabi_h${{ hash }}_${{ build }}
+  # conda-forge's MPI variant convention, mpi_<impl>_h<hash>_<number>.
+  string: mpi_mpich_h${{ hash }}_${{ build }}
   script:
-    # mpicc_abi and mpicxx_abi (the MPI standard ABI, ../mpi-abi) call the
+    # MPICH's mpicc and mpicxx call the
     # compilers MPICH was built with (GCC's names on linux-64) unless told
     # otherwise; the workspace compilers are clang. wrap.py preprocesses
-    # mpi.h with mpicc_abi.
+    # mpi.h with mpicc.
     - export MPICH_CC="${CC}" MPICH_CXX="${CXX}"
-    # Caliper takes only FindMPI's include path, not its MPI_ABI define. Without the define,
-    # mpi.h declares MPICH's own handles, and MPI calls into libmpi_abi crash.
-    - export CFLAGS="${CFLAGS} -DMPI_ABI" CXXFLAGS="${CXXFLAGS} -DMPI_ABI"
     # Portable, not native: this package is published (../../README.md, "Compiler
     # flags"). The flags are conda-forge's, as they arrive.
     - cmake -S . -B build -G Ninja ${CMAKE_ARGS}
         -DCMAKE_BUILD_TYPE=Release
         -DCMAKE_INSTALL_LIBDIR=lib
         -DBUILD_SHARED_LIBS=ON
-        -DMPI_C_COMPILER=$PREFIX/bin/mpicc_abi
-        -DMPI_CXX_COMPILER=$PREFIX/bin/mpicxx_abi
+        -DMPI_C_COMPILER=$PREFIX/bin/mpicc
+        -DMPI_CXX_COMPILER=$PREFIX/bin/mpicxx
         -DPython_EXECUTABLE=$BUILD_PREFIX/bin/python
         -DWITH_MPI=ON
         -DWITH_TOOLS=ON
@@ -69,17 +66,12 @@ requirements:
     # groups in re.Scanner").
     - python 3.12.*
   host:
-    # MPICH's mpicc_abi and mpi_abi.h. `mpi-abi` exports itself: at run time it chooses the MPI.
-    - mpi-abi * mpich_*
-    - mpich 5.0.*
-  ignore_run_exports:
-    by_name:
-      # The MPI library comes from `mpi-abi`, not from the MPICH the package was compiled with.
-      - mpich
+    # MPICH 3.4 (MPI 3.1, the MPICH ABI libmpi.so.12): what Cray MPICH 8.1 and Intel MPI also run.
+    - mpich 3.4.3.*
   run_exports:
     # Caliper's C/C++ API is stable within a minor release; downstream
     # packages also need the same MPI variant.
-    - ${{ pin_subpackage('caliper', upper_bound='x.x', build='mpi_mpiabi_*') }}
+    - ${{ pin_subpackage('caliper', upper_bound='x.x', build='mpi_mpich_*') }}
 
 tests:
   - package_contents:
@@ -115,7 +107,7 @@ tests:
       script:
         - export MPICH_CC="${CC}"
         - cmake -S test-gotcha -B build-gotcha -G Ninja -DCMAKE_BUILD_TYPE=Release
-            -DMPI_C_COMPILER=$PREFIX/bin/mpicc_abi
+            -DMPI_C_COMPILER=$PREFIX/bin/mpicc
         - cmake --build build-gotcha
         # The library must call MPI without the PLT, or the test does not test the patch.
         - ${READELF:-readelf} -d build-gotcha/libno_plt_comm.so
@@ -138,4 +130,4 @@ about:
   homepage: https://github.com/LLNL/Caliper
   license: BSD-3-Clause
   license_file: LICENSE
-  summary: Caliper performance analysis toolbox (MPI standard ABI build)
+  summary: Caliper performance analysis toolbox (MPICH build)

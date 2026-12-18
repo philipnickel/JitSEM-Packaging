@@ -24,10 +24,9 @@ sf.reduceBegin(MPI.DOUBLE, leaves, roots, MPI.SUM)
 sf.reduceEnd(MPI.DOUBLE, leaves, roots, MPI.SUM)
 ok = ok and roots[0] == 2
 assert comm.tompi4py().allreduce(ok, op=MPI.LAND)
-# PETSc's libraries (hypre, p4est, ParMETIS ...) must all be the ABI builds: none loads an
-# implementation's own libmpi.
+# PETSc's libraries (hypre, p4est, ParMETIS ...) all load the one MPICH-ABI library.
 if sys.platform == "linux":
     with open("/proc/self/maps") as maps:
-        native = sorted({line.split()[-1] for line in maps if "/libmpi.so" in line})
-    assert not native, f"an implementation's libmpi is loaded: {native}"
+        libs = sorted({line.split()[-1] for line in maps if "/libmpi" in line})
+    assert len(libs) == 1 and libs[0].endswith("libmpi.so.12"), f"MPI libraries loaded: {libs}"
 PETSc.Sys.Print(f"halo and SF on {size} ranks: {MPI.Get_library_version().splitlines()[0]}")

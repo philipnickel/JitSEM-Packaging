@@ -11,4 +11,3 @@ backend = { name = "pixi-build-rattler-build", version = "*" }
 [package.host-dependencies]
 slepc = { path = "../slepc" }
 petsc4py = { path = "../petsc4py" }
-mpi-abi = { path = "../mpi-abi" }

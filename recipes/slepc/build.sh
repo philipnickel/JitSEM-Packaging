@@ -5,7 +5,7 @@ export PETSC_DIR=$PREFIX
 export SLEPC_DIR=$SRC_DIR
 export SLEPC_ARCH=arch-conda-c-opt
 
-# PETSc's mpicc_abi and mpicxx_abi call the compilers MPICH was built with unless told otherwise;
+# PETSc's mpicc and mpicxx call the compilers MPICH was built with unless told otherwise;
 # the workspace compiler is clang, as ../petsc/build.sh.
 export MPICH_CC="${CC}"
 export MPICH_CXX="${CXX}"
