@@ -1,0 +1,60 @@
+# Selects the MPI library behind the MPI-5 standard ABI (libmpi_abi.so.1). Every MPI package here
+# is compiled once with MPICH's mpicc_abi and asks for `mpi-abi` instead of an MPI implementation,
+# so the environment decides which MPI runs, as conda-forge's `mpi` metapackage does for its
+# per-implementation builds:
+# - `mpich`: conda-forge's MPICH 5, which ships libmpi_abi (the default);
+# - `impi`: conda-forge's Intel MPI runtime, 2021.17 or newer (linux-64);
+# - `external`: no MPI in the environment. The cluster's MPI (`module load`) is found through
+#   LD_LIBRARY_PATH; it must provide libmpi_abi.so.1 (Intel MPI 2021.17+, MPICH 5, Open MPI 6).
+# Pick one with `mpi-abi = { version = "*", build = "impi*" }`; unnamed, the solver takes `mpich`. No Fortran: MPICH and Open MPI provide no Fortran standard ABI.
+context:
+  version: "1.0"
+  # Raise it with any change to the recipe: CI skips a package whose file is already on the
+  # channel (.github/workflows/publish.yml).
+  build: 0
+
+package:
+  name: mpi-abi
+  version: ${{ version }}
+
+build:
+  number: ${{ build }}
+  string: ${{ mpi_abi_impl }}_${{ build }}
+  skip:
+    - win
+    - osx and mpi_abi_impl == "impi"
+  variant:
+    use_keys:
+      - mpi_abi_impl
+    # The solver prefers `mpich`: the other two are chosen only by name.
+    down_prioritize_variant: ${{ 0 if mpi_abi_impl == "mpich" else 1 }}
+
+requirements:
+  run:
+    - if: mpi_abi_impl == "mpich"
+      then: mpich >=5.0.2,<6
+    - if: mpi_abi_impl == "impi"
+      then: impi_rt >=2021.17
+  run_exports:
+    # A package built with `mpi-abi` in its host environment runs with any provider.
+    weak:
+      - mpi-abi >=1.0,<2
+  run_constraints:
+    # Exactly one provider: an `external` environment must not get one through another package.
+    - if: mpi_abi_impl == "external"
+      then:
+        - mpich <0a0
+        - impi_rt <0a0
+
+tests:
+  - script:
+      - if: mpi_abi_impl != "external"
+        then:
+          - if: linux
+            then: test -f $PREFIX/lib/libmpi_abi.so.1
+            else: test -f $PREFIX/lib/libmpi_abi.1.dylib
+
+about:
+  summary: Selects the MPI library that provides the MPI-5 standard ABI (libmpi_abi)
+  license: BSD-3-Clause
+  homepage: https://github.com/philipnickel/JitSEM-Packaging

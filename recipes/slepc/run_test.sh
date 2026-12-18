@@ -14,7 +14,5 @@ export PETSC_DIR=${PREFIX}
 export SLEPC_DIR=${PREFIX}
 cd "tests"
 make test10
-make test14f
 
 make runtest10 MPIEXEC=mpiexec
-make runtest14f MPIEXEC=mpiexec

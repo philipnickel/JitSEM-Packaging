@@ -4,25 +4,53 @@ What [JitSEM](https://github.com/philipnickel/JitSEM) stands on: other people's 
 and published to the conda channel **https://prefix.dev/philipnickel/jitsem-stack** for linux-64
 and osx-arm64. JitSEM lists the channel and installs these packages; it builds none of them.
 
+Every package that uses MPI is compiled once against the **MPI-5 standard ABI** (`libmpi_abi.so.1`,
+MPICH's `mpicc_abi`) and runs with whichever MPI the environment holds (below, "Choosing the MPI").
+
 | Recipe | Package | Source | What |
 |---|---|---|---|
-| `gslib/` | `gslib` 1.0.9 | release tarball | Nek5000's gather-scatter and findpts library, for MFEM's `FindPointsGSLIB` |
+| `mpi-abi/` | `mpi-abi` 1.0 | none | Selects the MPI behind the standard ABI: builds `mpich`, `impi`, `external` |
+| `mpi4py/` | `mpi4py` 4.1.2 | PyPI sdist | mpi4py on the standard ABI, one abi3 package for Python 3.11 and newer |
+| `hypre/` | `hypre` 3.2.1 | tag `v3.2.1` + 1 patch | hypre on the standard ABI, for PETSc's PCHYPRE and MFEM |
+| `parmetis/` | `parmetis` 4.0.3 | release tarball + 3 patches | ParMETIS on the standard ABI, PETSc's default DMPlex partitioner |
+| `gslib/` | `gslib` 1.0.9 | release tarball + 1 patch | Nek5000's gather-scatter and findpts library, for MFEM's `FindPointsGSLIB` |
 | `caliper/` | `caliper` 2.15.0 | release tarball + 2 patches | LLNL Caliper, behind MFEM's `MFEM_PERF_*` regions |
 | `libceed/` | `libceed` 1.1.2 | git commit | libCEED's processor backends, for MFEM's `ceed-cpu` device |
 | `occa/` | `occa` 2.0.0 | git commit + 2 patches | The kernel language and JIT runtime of jitsem's kernels |
-| `mfem/` | `mfem` 4.10.0 | tag `v4.10` | MFEM, shared, flag `arch:generic` (below) |
+| `mfem/` | `mfem` 4.10.0 | tag `v4.10` | MFEM, shared, no HDF5, flag `arch:generic` (below) |
 | `libsc/` | `libsc` 2.8.7 | release tarball | p4est's support library, MPI build |
 | `p4est/` | `p4est` 2.8.7 | release tarball | The forest-of-octrees library, MPI build, for PETSc's DMFOREST (`p4est`, `p8est`) |
-| `petsc/` | `petsc` 3.26.2 | [our fork](https://github.com/philipnickel/petsc), branch `jitsem`, one commit | PETSc with OCCA (`PETSC_DEVICE_OCCA`, `VECOCCA`) and p4est, otherwise configured as conda-forge's |
+| `petsc/` | `petsc` 3.26.2 | [our fork](https://github.com/philipnickel/petsc), branch `jitsem`, one commit | PETSc with OCCA (`PETSC_DEVICE_OCCA`, `VECOCCA`), p4est, hypre and ParMETIS; no Fortran, MUMPS, ScaLAPACK, HDF5, FFTW, PT-Scotch or SuperLU_DIST |
 | `petsc4py/` | `petsc4py` 3.26.2 | the same commit | One abi3 package for Python 3.11 and newer |
 | `slepc/` | `slepc` 3.26.1 | release tarball | SLEPc on our PETSc |
 | `slepc4py/` | `slepc4py` 3.26.1 | PyPI sdist | One abi3 package for Python 3.11 and newer |
 
-PETSc, petsc4py, SLEPc and slepc4py carry `jitsem` and the fork commit in their build strings
-(`real_jitsem_g<commit>_h…_N`, `jitsem_g<commit>_h…_N`). They still match conda-forge's `petsc * real_*`, so conda-forge's DOLFINx loads our
-PETSc. PETSc and SLEPc export their own commit's build, so whatever is built against them runs only with that build.
+PETSc, petsc4py, SLEPc and slepc4py carry `jitsem_mpiabi` and the fork commit in their build strings
+(`real_jitsem_mpiabi_g<commit>_h…_N`, `jitsem_mpiabi_g<commit>_h…_N`); the other MPI packages carry
+`mpi_mpiabi`. PETSc and SLEPc export their own commit's build, so whatever is built against them runs only with that build.
 SLEPc is built here, not taken from conda-forge, because the OCCA device changes the layout of
 PETSc's private Vec and Mat structs.
+
+## Choosing the MPI
+
+The packages link `libmpi_abi.so.1` only and depend on `mpi-abi`, whose build says which library
+provides it:
+
+| `mpi-abi` build | Brings | Use |
+|---|---|---|
+| `mpich` (default) | conda-forge's `mpich` 5.0 | laptops, the cloud, CI |
+| `impi` | conda-forge's `impi_rt` 2021.17 or newer (linux-64) | Intel MPI without a module |
+| `external` | nothing | a cluster's MPI from `module load` (Intel MPI 2021.17+, MPICH 5, Open MPI 6) |
+
+```toml
+mpi-abi = { version = "*", build = "external*" }
+```
+
+conda-forge's linker writes `RPATH`, which wins over `LD_LIBRARY_PATH`: an environment that holds a
+`libmpi_abi` always uses that one. So `external` holds none, and the module's `LD_LIBRARY_PATH`
+supplies it. Never install a conda-forge package that links an implementation's own `libmpi`
+(conda-forge's mpi4py, hypre, HDF5, MUMPS ...) beside these: one process must not load both ABIs.
+Fortran MPI has no standard ABI in MPICH or Open MPI, so nothing here has Fortran MPI.
 
 ## Publishing
 

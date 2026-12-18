@@ -3,6 +3,8 @@
 set -exu
 
 export PETSC_DIR=${PREFIX}
+# mpicc_abi and mpicxx_abi do not read CC and CXX, only MPICH_CC and MPICH_CXX.
+export MPICH_CC="$CC" MPICH_CXX="$CXX"
 
 # this seems to significantly improve performance for mpich
 # on CI, at least
@@ -18,10 +20,8 @@ cat $PREFIX/lib/petsc/conf/petscvariables
 cd tests
 
 make ex1
-make ex1f
 
 make runex1 MPIEXEC=mpiexec
-make runex1f MPIEXEC=mpiexec
 
 make exocca
 make runexocca MPIEXEC=mpiexec

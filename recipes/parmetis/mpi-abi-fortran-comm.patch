@@ -1,0 +1,17 @@
+diff --git a/libparmetis/frename.c b/libparmetis/frename.c
+index 4ad6172..dbd6b83 100644
+--- a/libparmetis/frename.c
++++ b/libparmetis/frename.c
+@@ -13,6 +13,12 @@
+ 
+ #include <parmetislib.h>
+ 
++/* The MPI standard ABI has no MPI_Fint or MPI_Comm_f2c(): convert Fortran handles with MPI_Comm_fromint(). */
++#if defined(MPI_ABI_VERSION) && MPI_ABI_VERSION >= 1
++typedef int MPI_Fint;
++#define MPI_Comm_f2c MPI_Comm_fromint
++#endif
++
+ 
+ /*************************************************************************
+ * Renaming macro (at least to save some typing :))  

@@ -1,0 +1,15 @@
+diff --git a/src/utilities/mpistubs.c b/src/utilities/mpistubs.c
+index 6e9a010..b5d8fe7 100644
+--- a/src/utilities/mpistubs.c
++++ b/src/utilities/mpistubs.c
+@@ -930,7 +930,9 @@ hypre_MPI_CheckCommMatrix( hypre_MPI_Comm   comm,
+ hypre_MPI_Comm
+ hypre_MPI_Comm_f2c( hypre_int comm )
+ {
+-#ifdef HYPRE_HAVE_MPI_COMM_F2C
++#if defined(MPI_ABI_VERSION) && MPI_ABI_VERSION >= 1
++   return (hypre_MPI_Comm) MPI_Comm_fromint(comm);
++#elif defined(HYPRE_HAVE_MPI_COMM_F2C)
+    return (hypre_MPI_Comm) MPI_Comm_f2c(comm);
+ #else
+    return (hypre_MPI_Comm) (size_t)comm;
