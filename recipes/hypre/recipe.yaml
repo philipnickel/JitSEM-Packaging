@@ -9,7 +9,7 @@ context:
   version: 3.2.1
   # Raise it with any change to the recipe or its source: CI skips a package whose file is
   # already on the channel (.github/workflows/publish.yml).
-  build: 0
+  build: 1
 
 package:
   name: hypre
@@ -66,7 +66,7 @@ requirements:
       # The MPI library comes from `mpi-abi`, not from the MPICH the package was compiled with.
       - mpich
   run_exports:
-    - ${{ pin_subpackage("hypre", upper_bound="x.x") }}
+    - ${{ pin_subpackage("hypre", upper_bound="x.x", build="mpi_mpiabi_*") }}
 
 tests:
   - package_contents:

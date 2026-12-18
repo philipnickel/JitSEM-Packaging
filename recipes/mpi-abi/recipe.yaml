@@ -11,7 +11,7 @@ context:
   version: "1.0"
   # Raise it with any change to the recipe: CI skips a package whose file is already on the
   # channel (.github/workflows/publish.yml).
-  build: 0
+  build: 1
 
 package:
   name: mpi-abi
@@ -40,6 +40,15 @@ requirements:
     weak:
       - mpi-abi >=1.0,<2
   run_constraints:
+    # Builds that link an implementation's own libmpi (conda-forge's, or this channel's before the
+    # ABI) must never load beside libmpi_abi: these packages come as ABI builds only.
+    - mpi4py * mpi_mpiabi_*
+    - hypre * mpi_mpiabi_*
+    - parmetis * mpi_mpiabi_*
+    - libsc * mpi_mpiabi_*
+    - p4est * mpi_mpiabi_*
+    - gslib * mpi_mpiabi_*
+    - caliper * mpi_mpiabi_*
     # Exactly one provider: an `external` environment must not get one through another package.
     - if: mpi_abi_impl == "external"
       then:
